@@ -1,6 +1,6 @@
 # 또또PDF리더 (DdoddoPDF)
 
-가볍고 빠른 윈도우용 PDF 뷰어입니다. 광고도, 계정도, 로그인도 없습니다.
+가볍고 빠른 윈도우용 PDF 뷰어예요. 광고도, 계정도, 로그인도 없어요.
 PDF뿐 아니라 마크다운(`.md`, `.markdown`) 문서도 같은 창에서 열어 볼 수 있어요.
 
 ## 이런 걸 할 수 있어요
@@ -51,11 +51,11 @@ PDF뿐 아니라 마크다운(`.md`, `.markdown`) 문서도 같은 창에서 열
 
 ## 설치하기
 
-1. [Releases 페이지](https://github.com/ddoddocompany/DdoddoPDF/releases/latest)에서 `DdoddoPDF-버전-setup.exe`를 내려받아 실행합니다.
+1. [Releases 페이지](https://github.com/ddoddocompany/DdoddoPDF/releases/latest)에서 `DdoddoPDF-버전-setup.exe`를 내려받아 실행해요.
 2. 설치할 때 `.pdf`, `.md` 파일을 이 프로그램으로 열지 고를 수 있어요. 둘 다 처음에는 꺼져 있어요.
 3. 설치 파일은 관리자 권한 없이 내 계정 폴더에 설치돼요. 별도의 .NET 설치도 필요 없어요.
 
-설치 없이 쓰고 싶다면 같은 페이지의 압축 파일(zip)을 풀어서 `DdoddoPDF.exe`를 실행하세요.
+설치 없이 쓰고 싶다면 같은 페이지의 압축 파일(zip)을 풀고 `DdoddoPDF.exe`를 실행해요.
 
 - 필요한 환경: 64비트 윈도우 10(버전 2004) 이상, 윈도우 11
 
@@ -66,7 +66,7 @@ PDF뿐 아니라 마크다운(`.md`, `.markdown`) 문서도 같은 창에서 열
 
 ## 직접 만들기
 
-.NET 10 SDK가 필요합니다.
+.NET 10 SDK가 필요해요.
 
 ```powershell
 dotnet build
@@ -74,8 +74,8 @@ dotnet test
 powershell -ExecutionPolicy Bypass -File build.ps1 -Package   # 설치 파일과 zip (Inno Setup 6 필요)
 ```
 
-설계 문서는 `docs` 폴더에 있습니다.
+설계 문서는 `docs` 폴더에 있어요.
 
 ## 라이선스
 
-MIT. PDF 그리기에 PDFium을 사용합니다. 제3자 라이선스는 `THIRD-PARTY-NOTICES.txt`에 있고 배포 파일에도 들어 있어요.
+MIT. PDF 그리기에 PDFium을 사용해요. 제3자 라이선스는 `THIRD-PARTY-NOTICES.txt`에 있고 배포 파일에도 들어 있어요.
