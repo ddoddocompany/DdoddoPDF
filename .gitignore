@@ -1,0 +1,22 @@
+bin/
+obj/
+.vs/
+*.user
+dist/
+third_party/pdfium/bin/
+third_party/pdfium/lib/
+third_party/pdfium/include/
+*.zip
+
+third_party/pdfium/pdfium.dll
+
+# 로컬 협업 파일
+TODO_*.md
+AGENTS.md
+
+# 멀티 AI 자동 전환 임시 상태 파일
+HANDOFF.md
+.agent_state.json
+
+_claude/
+marketing/

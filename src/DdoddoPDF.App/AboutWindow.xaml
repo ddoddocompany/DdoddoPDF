@@ -1,0 +1,92 @@
+<Window x:Class="DdoddoPDF.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="또또PDF리더 정보" Width="440" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource DdoddoWindow}">
+    <Grid>
+        <StackPanel Margin="20,16">
+            <!-- 머리말 -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <!-- 쪽 모양 바탕 + 또또컴퍼니 점 4개 -->
+                <Border Width="56" Height="56" CornerRadius="12">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#8E1B1B" Offset="0"/>
+                            <GradientStop Color="#E0524F" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Canvas Width="40" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Rectangle Canvas.Left="0.0" Width="7.65" Height="7.65" Fill="#FBE6E4"/>
+                        <Rectangle Canvas.Left="10.8" Width="7.65" Height="7.65" Fill="#FBE6E4"/>
+                        <Rectangle Canvas.Left="21.6" Width="7.65" Height="7.65" Fill="#FBE6E4"/>
+                        <Rectangle Canvas.Left="32.35" Width="7.65" Height="7.65" Fill="#FBE6E4"/>
+                    </Canvas>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="또또PDF리더" FontSize="18" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="VersionText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- 업데이트 -->
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="업데이트" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="UpdateNote" Text="새 버전이 있는지 GitHub 저장소에서 확인합니다." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                    <DockPanel Margin="0,8,0,0">
+                        <Button x:Name="CheckButton" DockPanel.Dock="Right" Content="지금 확인" Padding="12,4" Click="Check_Click"/>
+                        <TextBlock x:Name="CheckResult" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                    </DockPanel>
+                    <Button x:Name="ReleaseButton" Content="다운로드 페이지 열기" HorizontalAlignment="Left" Margin="0,8,0,0"
+                            Visibility="Collapsed" Click="Release_Click"/>
+                </StackPanel>
+            </Border>
+
+            <!-- 후원 -->
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="후원" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <TextBlock Text="도움이 되셨다면 후원으로 응원해 주세요." TextWrapping="Wrap"/>
+                    <Button x:Name="SponsorsButton" Margin="0,10,0,0" Click="Sponsors_Click">
+                        <TextBlock><Run Text="♥" Foreground="#E0457B"/><Run Text=" GitHub Sponsors"/></TextBlock>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- 링크 -->
+            <DockPanel Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Content="닫기" IsCancel="True" IsDefault="True" Padding="16,5" Click="Close_Click"/>
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Style="{StaticResource TextLink}" Content="공유하기" Click="Share_Click" Margin="0,0,12,0"
+                            ToolTip="설치 파일을 받는 주소를 복사합니다"/>
+                    <Button Style="{StaticResource TextLink}" Content="바뀐 점" Click="Notes_Click" Margin="0,0,12,0"/>
+                    <Button Style="{StaticResource TextLink}" Content="다른 프로그램 더 보기" Click="More_Click" Margin="0,0,12,0"/>
+                    <Button Style="{StaticResource TextLink}" Content="GitHub 저장소" Click="Repo_Click" Margin="0,0,12,0"/>
+                    <Button Style="{StaticResource TextLink}" Content="라이선스" Click="License_Click" Margin="0,0,12,0"/>
+                    <Button Style="{StaticResource TextLink}" Content="오픈소스 고지" Click="Notices_Click" Margin="0,0,12,0"/>
+                    <Button Style="{StaticResource TextLink}" Content="문제 신고 (메일)" Click="Report_Click"/>
+                </WrapPanel>
+            </DockPanel>
+        </StackPanel>
+
+        <!-- 공유하기 복사 안내: 레이아웃을 밀지 않고 창 아래 가운데에 떴다가 사라진다 -->
+        <Border x:Name="ShareToast" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,54"
+                CornerRadius="18" Padding="14,7" Background="#EB1F2328" BorderBrush="#33FFFFFF" BorderThickness="1"
+                IsHitTestVisible="False" Visibility="Collapsed" Opacity="0">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.35" Color="Black"/>
+            </Border.Effect>
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="ShareToastShift" Y="0"/>
+            </Border.RenderTransform>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="ShareToastIcon" Text="✓" Foreground="#4ADE80" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock x:Name="ShareToastText" Text="링크를 복사했어요" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

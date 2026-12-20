@@ -1,0 +1,156 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using DdoddoPDF.Core;
+
+namespace DdoddoPDF.App;
+
+/// <summary>왼쪽 미리보기 패널. 화면에 보이는 항목만 만들고 그림은 낮은 우선순위로 그린다.</summary>
+public sealed class ThumbnailList : ListBox
+{
+    private const double ThumbWidth = 110;
+    private const int CacheLimit = 200;          // 그림을 들고 있는 최대 쪽 수
+
+    private sealed class Item : INotifyPropertyChanged
+    {
+        private ImageSource? _source;
+        public required int Index { get; init; }
+        public required double Width { get; init; }
+        public required double Height { get; init; }
+        public string Number => (Index + 1).ToString();
+        public ImageSource? Source
+        {
+            get => _source;
+            set { _source = value; PropertyChanged?.Invoke(this, new(nameof(Source))); }
+        }
+        public volatile bool Wanted;             // 렌더 스레드에서 읽는다
+        public bool Loading;
+        public event PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private PdfDocument? _doc;
+    private readonly LinkedList<Item> _cached = new();
+    private bool _syncing;
+
+    public event Action<int>? PageChosen;
+
+    public ThumbnailList()
+    {
+        HorizontalContentAlignment = HorizontalAlignment.Center;
+        BorderThickness = new Thickness(0);
+        Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7));
+        ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
+        VirtualizingPanel.SetIsVirtualizing(this, true);
+        VirtualizingPanel.SetVirtualizationMode(this, VirtualizationMode.Recycling);
+        VirtualizingPanel.SetScrollUnit(this, ScrollUnit.Pixel);
+        ItemTemplate = BuildTemplate();
+        SelectionChanged += (_, _) =>
+        {
+            if (!_syncing && SelectedIndex >= 0) PageChosen?.Invoke(SelectedIndex);
+        };
+        // 목차 탭에 있다가 돌아오면 지금 쪽이 보이게 한다.
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && SelectedItem != null) Dispatcher.BeginInvoke(() => { if (SelectedItem != null) ScrollIntoView(SelectedItem); });
+        };
+    }
+
+    private DataTemplate BuildTemplate()
+    {
+        var image = new FrameworkElementFactory(typeof(Image));
+        image.SetBinding(Image.SourceProperty, new Binding(nameof(Item.Source)));
+        image.SetValue(Image.StretchProperty, Stretch.Fill);
+
+        var frame = new FrameworkElementFactory(typeof(Border));
+        frame.SetValue(Border.BackgroundProperty, Brushes.White);
+        frame.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)));
+        frame.SetValue(Border.BorderThicknessProperty, new Thickness(0.5));
+        frame.SetBinding(WidthProperty, new Binding(nameof(Item.Width)));
+        frame.SetBinding(HeightProperty, new Binding(nameof(Item.Height)));
+        frame.AppendChild(image);
+
+        var number = new FrameworkElementFactory(typeof(TextBlock));
+        number.SetBinding(TextBlock.TextProperty, new Binding(nameof(Item.Number)));
+        number.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        number.SetValue(MarginProperty, new Thickness(0, 2, 0, 0));
+
+        var panel = new FrameworkElementFactory(typeof(StackPanel));
+        panel.SetValue(MarginProperty, new Thickness(0, 5, 0, 3));
+        panel.AppendChild(frame);
+        panel.AppendChild(number);
+        panel.AddHandler(LoadedEvent, new RoutedEventHandler((s, _) => Show(((FrameworkElement)s).DataContext as Item)));
+        panel.AddHandler(UnloadedEvent, new RoutedEventHandler((s, _) =>
+        {
+            if (((FrameworkElement)s).DataContext is Item i) i.Wanted = false;
+        }));
+        return new DataTemplate { VisualTree = panel };
+    }
+
+    protected override void PrepareContainerForItemOverride(DependencyObject element, object item)
+    {
+        base.PrepareContainerForItemOverride(element, item);
+        Show(item as Item);
+    }
+
+    protected override void ClearContainerForItemOverride(DependencyObject element, object item)
+    {
+        if (item is Item i) i.Wanted = false;
+        base.ClearContainerForItemOverride(element, item);
+    }
+
+    public void SetDocument(PdfDocument? doc)
+    {
+        _syncing = true;
+        foreach (var i in (ItemsSource as IEnumerable<Item>) ?? []) i.Wanted = false;
+        _doc = doc;
+        _cached.Clear();
+        ItemsSource = doc == null ? null : doc.PageSizes.Select((s, i) => new Item
+        {
+            Index = i,
+            Width = ThumbWidth,
+            Height = Math.Clamp(ThumbWidth * s.Height / s.Width, 20, ThumbWidth * 3),
+        }).ToList();
+        _syncing = false;
+    }
+
+    /// <summary>본문에서 쪽이 바뀌면 선택 표시를 따라간다.</summary>
+    public void SetCurrentPage(int index)
+    {
+        if (index < 0 || index >= Items.Count || SelectedIndex == index) return;
+        _syncing = true;
+        SelectedIndex = index;
+        if (IsVisible) ScrollIntoView(Items[index]);
+        _syncing = false;
+    }
+
+    private async void Show(Item? item)
+    {
+        var doc = _doc;
+        if (item == null || doc == null) return;
+        item.Wanted = true;
+        if (item.Source != null || item.Loading) return;
+        item.Loading = true;
+        try
+        {
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            int pw = Math.Max(1, (int)Math.Round(item.Width * dpi));
+            int ph = Math.Max(1, (int)Math.Round(item.Height * dpi));
+            var bmp = await doc.RenderPageAsync(item.Index, pw, ph, () => item.Wanted, lowPriority: true);
+            if (bmp == null || _doc != doc) return;
+            var src = BitmapSource.Create(pw, ph, 96 * dpi, 96 * dpi, PixelFormats.Bgr32, null, bmp.Pixels, bmp.Stride);
+            src.Freeze();
+            item.Source = src;
+            _cached.AddLast(item);
+            while (_cached.Count > CacheLimit)
+            {
+                _cached.First!.Value.Source = null;
+                _cached.RemoveFirst();
+            }
+        }
+        catch { /* 그리지 못한 쪽은 흰 칸으로 둔다 */ }
+        finally { item.Loading = false; }
+    }
+}

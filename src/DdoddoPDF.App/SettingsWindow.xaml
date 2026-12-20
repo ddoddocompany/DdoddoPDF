@@ -1,0 +1,47 @@
+<Window x:Class="DdoddoPDF.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="설정" Width="420" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource DdoddoWindow}">
+    <StackPanel Margin="20,16">
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="시작할 때" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <CheckBox x:Name="ReopenBox" Content="마지막에 보던 문서를 다시 열기"/>
+                <CheckBox x:Name="RememberPageBox" Content="파일마다 마지막으로 본 쪽 기억하기" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="기본 확대" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <WrapPanel>
+                    <RadioButton x:Name="ZoomWidthRadio" GroupName="Zoom" Content="너비 맞춤" Margin="0,0,16,0"/>
+                    <RadioButton x:Name="ZoomPageRadio" GroupName="Zoom" Content="쪽 맞춤" Margin="0,0,16,0"/>
+                    <RadioButton x:Name="ZoomActualRadio" GroupName="Zoom" Content="실제 크기"/>
+                </WrapPanel>
+                <TextBlock Text="문서를 새로 열 때 처음 적용합니다. 한 번 연 탭은 보던 확대를 유지합니다."
+                           TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="화면 색" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <WrapPanel>
+                    <RadioButton x:Name="ThemeSystemRadio" GroupName="Theme" Content="윈도우 설정 따르기" Margin="0,0,16,0"/>
+                    <RadioButton x:Name="ThemeLightRadio" GroupName="Theme" Content="밝게" Margin="0,0,16,0"/>
+                    <RadioButton x:Name="ThemeDarkRadio" GroupName="Theme" Content="어둡게"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <DockPanel Margin="0,4,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="취소" IsCancel="True" Padding="16,5" Margin="0,0,8,0"/>
+                <Button Content="저장" IsDefault="True" Style="{StaticResource PrimaryButton}" Padding="16,5" Click="Save_Click"/>
+            </StackPanel>
+            <Button Style="{StaticResource TextLink}" Content="기본값으로" HorizontalAlignment="Left" Click="Defaults_Click"/>
+        </DockPanel>
+    </StackPanel>
+</Window>

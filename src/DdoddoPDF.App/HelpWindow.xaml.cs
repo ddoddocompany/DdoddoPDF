@@ -1,0 +1,87 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace DdoddoPDF.App;
+
+/// <summary>단축키 안내. 단축키를 더하거나 바꾸면 여기도 고친다.</summary>
+public partial class HelpWindow : Window
+{
+    private static readonly (string Group, (string Keys, string Text)[] Rows)[] Shortcuts =
+    [
+        ("파일",
+        [
+            ("Ctrl+O", "파일 열기"),
+            ("Ctrl+P", "인쇄 (전체·현재 쪽·범위)"),
+            ("Ctrl+W", "현재 탭 닫기"),
+            ("Ctrl+Tab", "다음 탭"),
+            ("Ctrl+Shift+Tab", "이전 탭"),
+            ("끌어다 놓기", "창에 PDF 나 마크다운(.md) 파일을 놓으면 열려요"),
+        ]),
+        ("마크다운 문서 (.md, .markdown)",
+        [
+            ("Ctrl+O", "PDF 와 함께 마크다운 파일도 열 수 있어요. 탭으로 나란히 열려요"),
+            ("Ctrl+F", "문서 안에서 찾기 (F3 다음, Shift+F3 이전)"),
+            ("Ctrl+휠, Ctrl++ / Ctrl+-", "글자 확대 / 축소 (Ctrl+0 은 100%)"),
+            ("글자 위에서 끌기, Ctrl+C", "글자 고르기와 복사"),
+            ("링크 클릭", "웹 주소(http, https, mailto)만 확인 후 열려요"),
+            ("PageUp / PageDown, Home / End", "위아래로 이동"),
+        ]),
+        ("찾기와 복사",
+        [
+            ("Ctrl+F", "찾기"),
+            ("F3, Enter", "다음 결과"),
+            ("Shift+F3", "이전 결과"),
+            ("Esc", "찾기 닫기"),
+            ("글자 위에서 끌기", "글자 고르기"),
+            ("Ctrl+C", "고른 글자 복사"),
+            ("빈 곳에서 끌기", "화면 옮기기"),
+        ]),
+        ("쪽 이동",
+        [
+            ("PageUp / PageDown", "이전 쪽 / 다음 쪽"),
+            ("Home / End", "첫 쪽 / 마지막 쪽"),
+            ("Ctrl+G", "쪽 번호 넣고 Enter"),
+            ("마우스 휠, ↑ / ↓", "위아래로 스크롤"),
+        ]),
+        ("보기",
+        [
+            ("Ctrl+휠", "확대 / 축소"),
+            ("Ctrl++ / Ctrl+-", "확대 / 축소"),
+            ("Ctrl+0", "너비 맞춤"),
+            ("F4", "미리보기·목차 패널 열고 닫기"),
+            ("Ctrl+R", "오른쪽으로 90° 회전"),
+            ("Ctrl+Shift+R", "왼쪽으로 90° 회전"),
+            ("F11", "전체 화면 (F11 또는 Esc 로 돌아오기)"),
+            ("F5", "발표 모드: 한 쪽씩 화면에 맞춰 보기"),
+            ("클릭, → ↓ Space", "발표 중 다음 쪽 (← ↑ 는 이전 쪽, Esc 나 F5 로 끝내기)"),
+            ("링크 클릭", "문서 안 링크는 그 쪽으로, 웹 주소는 확인 후 열기"),
+        ]),
+        ("도움말",
+        [
+            ("F1", "이 창 열기"),
+            ("Esc", "이 창 닫기"),
+        ]),
+    ];
+
+    public HelpWindow()
+    {
+        InitializeComponent();
+        ThemeManager.Attach(this);
+        foreach (var (group, rows) in Shortcuts)
+        {
+            Groups.Children.Add(new TextBlock { Text = group, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < rows.Length; i++)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var key = new TextBlock { Text = rows[i].Keys, Margin = new Thickness(0, 2, 8, 2) };
+                var text = new TextBlock { Text = rows[i].Text, Margin = new Thickness(0, 2, 0, 2), TextWrapping = TextWrapping.Wrap };
+                Grid.SetRow(key, i); Grid.SetRow(text, i); Grid.SetColumn(text, 1);
+                grid.Children.Add(key); grid.Children.Add(text);
+            }
+            Groups.Children.Add(grid);
+        }
+    }
+}
