@@ -75,6 +75,56 @@ public static class MarkdownFile
     }
 }
 
+/// <summary>문서 안의 상대 경로 <c>.md</c> 링크(예: <c>docs/guide.md</c>, <c>./notes.md</c>, <c>../README.md</c>)를 안전하게 풀어 준다.</summary>
+public static class MarkdownLinks
+{
+    /// <summary>
+    /// 주소가 "문서 폴더 기준 상대 경로의 마크다운 파일"처럼 생겼는지만 본다(파일이 있는지는 보지 않는다).
+    /// 웹·file:·javascript: 같은 스킴, 드라이브 문자, 절대 경로, 네트워크(UNC) 경로, 제어 문자가 든 주소는 모두 거절한다.
+    /// 정규화한 상대 경로(역슬래시, 쪽 이동 #… 와 질의 ?… 는 뗀 것)를 돌려준다.
+    /// </summary>
+    public static bool TryGetRelativeMarkdownPath(string? url, out string relativePath)
+    {
+        relativePath = "";
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        string s = url.Trim();
+        if (s.Any(char.IsControl)) return false;
+        int cut = s.IndexOfAny(['?', '#']);
+        if (cut >= 0) s = s[..cut];
+        if (s.Length == 0) return false;
+        // 퍼센트 인코딩 뒤에 숨긴 문자를 걸러내려고 푼 뒤에 검사한다.
+        try { s = Uri.UnescapeDataString(s); } catch (UriFormatException) { return false; }
+        if (s.Any(char.IsControl)) return false;
+        s = s.Replace('/', '\\');
+        if (s.Contains(':') || s.StartsWith('\\') || Path.IsPathRooted(s)) return false;   // 스킴·드라이브·절대·UNC
+        if (s.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || s.IndexOfAny(['*', '?', '"', '<', '>', '|']) >= 0) return false;
+        if (!MarkdownFile.IsMarkdownPath(s)) return false;
+        relativePath = s;
+        return true;
+    }
+
+    /// <summary>
+    /// <see cref="TryGetRelativeMarkdownPath"/> 를 통과하고, 문서 폴더 기준으로 풀었을 때 실제 있는 마크다운 파일이면 전체 경로를 돌려준다.
+    /// 폴더 링크(디렉터리)나 없는 파일은 거절한다.
+    /// </summary>
+    public static bool TryResolve(string baseDirectory, string? url, out string fullPath)
+    {
+        fullPath = "";
+        if (string.IsNullOrWhiteSpace(baseDirectory) || !TryGetRelativeMarkdownPath(url, out string rel)) return false;
+        try
+        {
+            string full = Path.GetFullPath(Path.Combine(baseDirectory, rel));
+            if (!MarkdownFile.IsMarkdownPath(full) || !File.Exists(full)) return false;
+            fullPath = full;
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException)
+        {
+            return false;
+        }
+    }
+}
+
 /// <summary>
 /// 작은 마크다운 해석기(외부 패키지 없음). 제목·문단·굵게·기울임·취소선·인라인 코드·목록·인용·가로선·코드 블록·표·링크·그림을 읽는다.
 /// 깨진 문법이나 빈 글은 예외 없이 글자 그대로 보여 주는 쪽으로 처리한다.

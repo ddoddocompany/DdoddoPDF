@@ -1,9 +1,9 @@
 # Builds DdoddoPDF into %LOCALAPPDATA%\DdoddoPDF.build (outside OneDrive).
 #   powershell -ExecutionPolicy Bypass -File build.ps1            # app, framework-dependent (needs .NET 10 Desktop Runtime)
 #   powershell -ExecutionPolicy Bypass -File build.ps1 -Test      # also run the tests
-#   powershell -ExecutionPolicy Bypass -File build.ps1 -Package   # release files: portable zip + setup .exe (Inno Setup 6)
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -Package   # (alias -Installer) release files: portable zip + setup .exe (Inno Setup 6)
 # (Messages are in English: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.)
-param([switch]$Test, [switch]$Package)
+param([switch]$Test, [Alias('Installer')][switch]$Package)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $base = Join-Path $env:LOCALAPPDATA 'DdoddoPDF.build'
@@ -14,7 +14,7 @@ if ($LASTEXITCODE -ne 0) { throw 'App build failed' }
 "Build done: $out"
 
 if ($Test) {
-    dotnet test "$root\tests" -nologo -p:UseSharedCompilation=false
+    dotnet test "$root\tests\DdoddoPDF.Tests\DdoddoPDF.Tests.csproj" -nologo -p:UseSharedCompilation=false
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
 }
 

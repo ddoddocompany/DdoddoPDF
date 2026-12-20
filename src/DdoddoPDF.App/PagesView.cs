@@ -50,10 +50,12 @@ public sealed partial class PagesView : ScrollViewer
         Focusable = true;
         Content = _canvas;
         InitTextMouse();
+        InitAnnotations();
         _renderTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => { _renderTimer!.Stop(); RequestRenders(); }, Dispatcher);
         _renderTimer.Stop();
         ScrollChanged += (_, e) =>
         {
+            HideMemoTip();
             if (e.ViewportWidthChange != 0 || e.ViewportHeightChange != 0)
             {
                 if (Mode != ZoomMode.Custom) { ApplyFit(keepAnchor: true); return; }
@@ -106,6 +108,8 @@ public sealed partial class PagesView : ScrollViewer
         _canvas.Children.Clear();
         _currentPage = -1;
         _gotoPage = -1;
+        _annotations = [];
+        HideMemoTip();
         ResetText();
         ScrollToVerticalOffset(0);
         ScrollToHorizontalOffset(0);

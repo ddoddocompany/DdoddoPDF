@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,15 +24,31 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
     private static readonly FontFamily MonoFont = new("Consolas, D2Coding, Malgun Gothic");
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".ico", ".webp"];
 
+    // 찾은 곳 강조색: 일치하는 곳은 반투명 노랑, 지금 고른 곳은 진한 주황.
+    private const int MaxHighlights = 2000;    // 너무 많이 일치하면 앞쪽부터 이만큼만 칠한다(개수 표시는 전체)
+    private static readonly Brush MatchBrush = FrozenBrush(Color.FromArgb(0x99, 0xFF, 0xE0, 0x30));
+    private static readonly Brush CurrentMatchBrush = FrozenBrush(Color.FromArgb(0xE6, 0xFF, 0x8A, 0x1E));
+
+    private static Brush FrozenBrush(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
     private string _baseDir = "";
+    private MarkdownDocument? _source;
 
     // 찾기: 문서 글자를 한 줄로 이어 붙인 것과, 각 조각의 시작 위치.
     private string? _flat;
     private readonly List<(int Start, int Length, TextPointer Pointer)> _segments = [];
     private readonly List<(int Start, int Length)> _matches = [];
+    private readonly List<TextRange?> _ranges = [];     // _matches 와 같은 순서. 칠하지 않은 곳은 null
+    private int _current = -1;                          // 주황으로 칠한 일치 번호
+    private bool _painted;                              // 문서에 강조색이 칠해져 있다
 
     /// <summary>눌린 웹 링크(http, https, mailto 만 올라온다). 열기 전 확인은 창에서 한다.</summary>
     public event Action<string>? LinkActivated;
+
+    /// <summary>
+    /// 눌린 상대 경로 마크다운 링크. 첫 값은 문서에 적힌 주소, 둘째 값은 안전 검사를 통과하고 실제 있는 파일의 전체 경로(아니면 null).
+    /// </summary>
+    public event Action<string, string?>? RelativeMarkdownActivated;
     public event EventHandler? ZoomChanged;
 
     public int MatchCount => _matches.Count;
@@ -80,9 +96,19 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
     public void Load(MarkdownDocument md, string baseDirectory)
     {
         _baseDir = baseDirectory;
+        _source = md;
+        BuildDocument();
+    }
+
+    private void BuildDocument()
+    {
+        var md = _source ?? new MarkdownDocument([]);
         _flat = null;
         _matches.Clear();
+        _ranges.Clear();
         _segments.Clear();
+        _current = -1;
+        _painted = false;
 
         var doc = new FlowDocument
         {
@@ -335,6 +361,18 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
                     target.Add(link);
                     break;
                 }
+                case MdLink l when MarkdownLinks.TryGetRelativeMarkdownPath(l.Url, out _):
+                {
+                    // 문서 폴더 기준 상대 경로의 마크다운 파일: 눌렀을 때 있는 파일이면 새 탭으로 연다.
+                    var link = new Hyperlink { ToolTip = l.Url };
+                    link.SetResourceReference(TextElement.ForegroundProperty, "Accent");
+                    AddInlines(link.Inlines, l.Children);
+                    string url = l.Url;
+                    link.Click += (_, _) =>
+                        RelativeMarkdownActivated?.Invoke(url, MarkdownLinks.TryResolve(_baseDir, url, out string full) ? full : null);
+                    target.Add(link);
+                    break;
+                }
                 case MdLink l:
                 {
                     // http, https, mailto 가 아닌 주소(file:, javascript: 등)는 눌러서 열 수 없다.
@@ -447,11 +485,14 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
         _flat = sb.ToString();
     }
 
-    /// <summary>글을 찾아 일치하는 곳을 센다. 찾은 개수를 돌려준다(화면 표시는 <see cref="ShowMatch"/>).</summary>
+    /// <summary>
+    /// 글을 찾아 일치하는 곳을 센다. 일치하는 곳 전부를 노랗게 칠하고 찾은 개수를 돌려준다.
+    /// 지금 고른 곳을 주황으로 바꾸고 화면에 보이게 하는 것은 <see cref="ShowMatch"/>.
+    /// </summary>
     public int Find(string query, bool matchCase)
     {
-        _matches.Clear();
-        if (query.Length == 0) return 0;
+        ClearFind();
+        if (query.Length == 0 || Document == null) return 0;
         EnsureFlat();
         var cmp = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         int at = 0;
@@ -463,10 +504,53 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
             at = k + query.Length;
             if (_matches.Count >= 20000) break;
         }
+
+        // 칠하면 글 조각이 쪼개져 위치 계산이 달라지므로, 칠하기 전에 모든 범위를 먼저 잡아 둔다.
+        foreach (var (start, length) in _matches)
+        {
+            var from = PointerAt(start, false);
+            var to = PointerAt(start + length, true);
+            _ranges.Add(from == null || to == null ? null : new TextRange(from, to));
+        }
+        PaintMatches();
         return _matches.Count;
     }
 
-    public void ClearFind() => _matches.Clear();
+    private void PaintMatches()
+    {
+        // 화면에 붙어 있으면 칠할 때마다 다시 배치해서 몇 배 느리므로, 떼어 놓고 한꺼번에 칠한 뒤 다시 붙인다.
+        var doc = Document;
+        Document = null;
+        try
+        {
+            for (int i = 0; i < _ranges.Count && i < MaxHighlights; i++)
+            {
+                _ranges[i]?.ApplyPropertyValue(TextElement.BackgroundProperty, MatchBrush);
+                _painted = true;
+            }
+        }
+        catch (InvalidOperationException) { /* 칠하지 못해도 찾기는 계속한다 */ }
+        finally { Document = doc; }
+    }
+
+    /// <summary>모든 강조를 걷어낸다. 칠했던 경우에는 문서를 원래대로 다시 그려(보던 위치 유지) 테마 색 연결까지 되살린다.</summary>
+    public void ClearFind()
+    {
+        bool repaint = _painted;
+        _matches.Clear();
+        _ranges.Clear();
+        _current = -1;
+        if (!repaint) return;
+        double offset = ContentScroller?.VerticalOffset ?? 0;
+        BuildDocument();
+        if (offset > 0 && ContentScroller is { } sv)
+        {
+            UpdateLayout();
+            sv.ScrollToVerticalOffset(offset);
+        }
+    }
+
+    private ScrollViewer? ContentScroller => Template?.FindName("PART_ContentHost", this) as ScrollViewer;
 
     private TextPointer? PointerAt(int index, bool isEnd)
     {
@@ -484,16 +568,21 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
         return null;
     }
 
-    /// <summary>index 번째(0부터) 결과를 고르고 화면에 보이게 한다.</summary>
+    /// <summary>index 번째(0부터) 결과를 진한 주황으로 바꾸고 화면에 보이게 한다. 이전에 고른 곳은 노랑으로 돌아간다.</summary>
     public void ShowMatch(int index)
     {
-        if (index < 0 || index >= _matches.Count || Document == null) return;
-        var (start, length) = _matches[index];
-        var from = PointerAt(start, false);
-        var to = PointerAt(start + length, true);
-        if (from == null || to == null) return;
-        try { Selection.Select(from, to); } catch (InvalidOperationException) { return; }
-        ScrollTo(from);
+        if (index < 0 || index >= _ranges.Count || Document == null) return;
+        try
+        {
+            if (_current >= 0 && _current < _ranges.Count && _current != index)
+                _ranges[_current]?.ApplyPropertyValue(TextElement.BackgroundProperty, MatchBrush);
+            _current = index;
+            if (_ranges[index] is not { } range) return;
+            range.ApplyPropertyValue(TextElement.BackgroundProperty, CurrentMatchBrush);
+            _painted = true;
+            ScrollTo(range.Start);
+        }
+        catch (InvalidOperationException) { /* 색을 못 바꿔도 찾기는 계속한다 */ }
     }
 
     private void ScrollTo(TextPointer pos)

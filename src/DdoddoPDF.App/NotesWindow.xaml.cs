@@ -10,11 +10,13 @@ namespace DdoddoPDF.App;
 public partial class NotesWindow : Window
 {
     private const string InitialNotes = """
-        - PDF 문서를 빠르게 열고 읽을 수 있습니다.
-        - 문서 안의 글자를 검색하고 필요한 쪽을 인쇄할 수 있습니다.
-        - 미리보기, 목차, 확대·축소와 전체 화면 발표를 지원합니다.
-        - 마크다운 문서도 열어 볼 수 있습니다.
+        - 마크다운 문서에서 찾으면 일치하는 곳이 모두 노랗게 표시되고, 지금 보고 있는 곳은 주황색으로 보여요.
+        - 마크다운 안에 `docs/guide.md` 처럼 상대 경로로 적은 `.md` 링크를 누르면 새 탭에서 열려요.
+        - PDF에서 글자를 고르고 마우스 오른쪽 버튼(또는 `Ctrl+H`)으로 형광펜을 칠할 수 있어요. 노랑, 초록, 분홍 중에서 고르고 짧은 메모도 붙일 수 있어요.
+        - 형광펜과 메모는 PDF 파일을 고치지 않고 내 컴퓨터에 따로 저장돼요. 같은 PDF를 다시 열면 그대로 나타나요.
         """;
+
+    private static string CurrentVersion => "v" + AppInfo.GetDisplayVersion();
 
     private NotesWindow()
     {
@@ -27,9 +29,9 @@ public partial class NotesWindow : Window
         var window = new NotesWindow { Owner = owner };
         string changes = UpdateChecker.ExtractChangelogSection(result.ReleaseNotes);
         bool fallback = string.IsNullOrWhiteSpace(changes);
-        string version = result.LatestVersion ?? "v0.1.0";
+        string version = result.LatestVersion ?? CurrentVersion;
         window.Title = $"{version}에서 바뀐 점";
-        window.Heading.Text = fallback ? "또또PDF리더 v0.1.0" : $"{version}에서 바뀐 점";
+        window.Heading.Text = fallback ? $"또또PDF리더 {CurrentVersion}" : $"{version}에서 바뀐 점";
         AddMarkdown(window.Notes, fallback ? InitialNotes : changes);
         window.ShowDialog();
     }
@@ -38,7 +40,7 @@ public partial class NotesWindow : Window
     {
         var result = await UpdateChecker.CheckLatestAsync();
         ShowForRelease(owner, result.Status == UpdateStatus.NotAvailable
-            ? new UpdateCheckResult(UpdateStatus.NotAvailable, "v0.1.0", null, null)
+            ? new UpdateCheckResult(UpdateStatus.NotAvailable, CurrentVersion, null, null)
             : result);
     }
 

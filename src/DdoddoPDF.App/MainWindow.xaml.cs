@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         Thumbs.PageChosen += i => Pages.GoToPage(i);
         Pages.ZoomChanged += (_, _) => UpdateZoomUi();
         Pages.LinkActivated += OnLinkActivated;
+        InitAnnotations();
         Closed += (_, _) => { ShutdownTabs(); _queue.Dispose(); };
         Loaded += async (_, _) =>
         {
@@ -110,6 +111,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; SwitchTab(+1); }
         else if (e.Key == Key.Tab && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; SwitchTab(-1); }
         else if (ctrl && e.Key == Key.P) { e.Handled = true; Print(); }
+        else if (ctrl && e.Key == Key.H && !md && e.OriginalSource is not TextBox) { e.Handled = true; HighlightSelection(); }
         else if (ctrl && e.Key == Key.G) { e.Handled = true; if (_doc != null) PageBox.Focus(); }
         else if (ctrl && (e.Key == Key.OemPlus || e.Key == Key.Add)) { e.Handled = true; StepZoom(+1); }
         else if (ctrl && (e.Key == Key.OemMinus || e.Key == Key.Subtract)) { e.Handled = true; StepZoom(-1); }

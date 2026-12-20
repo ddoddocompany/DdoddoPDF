@@ -163,6 +163,7 @@ public sealed partial class PagesView
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
         Focus();
+        HideMemoTip();
         var hit = CharAt(e.GetPosition(_canvas), nearest: false);
         _pressLink = LinkAt(e.GetPosition(_canvas));
         ClearSelection();
@@ -207,6 +208,7 @@ public sealed partial class PagesView
             var pos = e.GetPosition(_canvas);
             _canvas.Cursor = LinkAt(pos) != null ? Cursors.Hand
                 : CharAt(pos, nearest: false) != null ? Cursors.IBeam : null;
+            UpdateMemoTip(pos);
             return;
         }
         var now = e.GetPosition(this);
@@ -340,6 +342,7 @@ public sealed partial class PagesView
     private void DrawOverlay(int page, Slot s, bool requestSelection = true)
     {
         s.Overlay.Children.Clear();
+        DrawAnnotations(s.Overlay, page);
         foreach (var m in _matches)
             if (m.PageIndex == page) Add(s.Overlay, m.Rects, ReferenceEquals(m, _currentMatch) ? CurrentMatchBrush : MatchBrush);
         if (_selectionRects.TryGetValue(page, out var sel)) Add(s.Overlay, sel, SelectionBrush);

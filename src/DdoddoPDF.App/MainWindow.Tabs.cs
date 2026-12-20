@@ -20,6 +20,7 @@ internal sealed class DocTab
     public double Zoom = 1;
     public int Rotation;
     public IReadOnlyList<OutlineNode> Outline { get; set; } = [];
+    public List<PdfAnnotation> Annotations { get; set; } = [];
     public bool OutlineTabSelected;
     public bool FindOpen;
     public string FindText = "";
@@ -71,7 +72,11 @@ public partial class MainWindow
         if (existing != null) { doc.Dispose(); ActivateTab(existing); return; }
 
         if (startPage < 0) startPage = RememberedPage(full);
-        var tab = new DocTab { Doc = doc, Path = full, Page = Math.Clamp(startPage, 0, Math.Max(0, doc.PageCount - 1)) };
+        var tab = new DocTab
+        {
+            Doc = doc, Path = full, Page = Math.Clamp(startPage, 0, Math.Max(0, doc.PageCount - 1)),
+            Annotations = LoadAnnotations(full).ToList(),
+        };
         switch (App.Settings.DefaultZoom)
         {
             case DefaultZoomMode.FitPage: tab.Mode = ZoomMode.FitPage; break;
@@ -102,6 +107,7 @@ public partial class MainWindow
         var viewer = new MarkdownViewer { Visibility = Visibility.Collapsed };
         viewer.Load(parsed, System.IO.Path.GetDirectoryName(full) ?? "");
         viewer.LinkActivated += ConfirmAndOpenUri;
+        viewer.RelativeMarkdownActivated += OnRelativeMarkdownLink;
         viewer.ZoomChanged += (_, _) => { if (ReferenceEquals(viewer, ActiveViewer)) UpdateZoomUi(); };
         MdHost.Children.Add(viewer);
 
@@ -110,6 +116,17 @@ public partial class MainWindow
         _tabs.Add(tab);
         TryRecord(tab.Path, 1);
         ShowTab(tab);
+    }
+
+    /// <summary>마크다운 안의 상대 경로 <c>.md</c> 링크를 눌렀을 때: 안전 검사를 통과한 있는 파일이면 새 탭(이미 열려 있으면 그 탭)으로 연다.</summary>
+    private async void OnRelativeMarkdownLink(string url, string? fullPath)
+    {
+        if (fullPath == null)
+        {
+            MessageBox.Show(this, $"연결된 문서를 찾을 수 없어요.\n{url}", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        await OpenFileAsync(fullPath);
     }
 
     /// <summary>설정이 켜져 있으면 그 파일을 마지막에 보던 쪽(0부터)을 돌려준다.</summary>
@@ -162,6 +179,7 @@ public partial class MainWindow
         RotateButton.IsEnabled = _doc != null;
         PageBox.IsEnabled = _doc != null;
         Pages.SetDocument(_doc);
+        Pages.SetAnnotations(tab is { IsMarkdown: false } ? tab.Annotations : []);
         Pages.SetRotation(tab?.Rotation ?? 0);
         if (tab != null && !md)
         {
