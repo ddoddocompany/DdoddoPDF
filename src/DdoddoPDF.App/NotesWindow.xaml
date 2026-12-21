@@ -1,7 +1,7 @@
 <Window x:Class="DdoddoPDF.App.NotesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="바뀐 점" Width="480" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Title="바뀐 점" Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Style="{DynamicResource DdoddoWindow}">
     <StackPanel Margin="20,16">
         <TextBlock x:Name="Heading" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"/>

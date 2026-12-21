@@ -17,12 +17,18 @@ public partial class MainWindow : Window
     private PdfDocument? _doc;
     private bool _updatingZoomBox;
     private bool _panelWanted = true;
-    private double _panelWidth = 160;
+    private double _panelWidth = 260;
+    private const double PanelMinWidth = 180, PanelMaxWidth = 600;
 
     public MainWindow()
     {
         InitializeComponent();
         ThemeManager.Attach(this);
+        // 낮은 해상도에서 처음 크기가 화면을 넘지 않게 한다.
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        ThemeManager.Changed += RepaintMarkdownFind;
+        Closed += (_, _) => ThemeManager.Changed -= RepaintMarkdownFind;
         ZoomBox.ItemsSource = new[] { FitWidthText, FitPageText, ActualText, "50%", "75%", "100%", "125%", "150%", "200%", "300%", "400%" };
         Pages.CurrentPageChanged += (_, _) => { UpdatePageUi(); Thumbs.SetCurrentPage(Pages.CurrentPage); };
         Thumbs.PageChosen += i => Pages.GoToPage(i);
@@ -32,6 +38,11 @@ public partial class MainWindow : Window
         Closed += (_, _) => { ShutdownTabs(); _queue.Dispose(); };
         Loaded += async (_, _) =>
         {
+            if (App.CaptureOutputPath is { } capture)
+            {
+                await CaptureAndExitAsync(capture, App.CaptureDocumentPath);
+                return;
+            }
             ShowTab(null);
             var args = Environment.GetCommandLineArgs();
             if (args.Length > 1) await OpenFileAsync(args[1]);
@@ -157,11 +168,19 @@ public partial class MainWindow : Window
     {
         show &= _doc != null && !_fullScreen;
         if (!show && PanelColumn.ActualWidth > 0) _panelWidth = PanelColumn.ActualWidth;
-        PanelColumn.MinWidth = show ? 130 : 0;
-        PanelColumn.MaxWidth = show ? 320 : 0;
+        PanelColumn.MinWidth = show ? PanelMinWidth : 0;
+        PanelColumn.MaxWidth = show ? PanelMaxWidth : 0;
         PanelColumn.Width = new GridLength(show ? _panelWidth : 0);
         Splitter.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show) Thumbs.SetCurrentPage(Pages.CurrentPage);
+    }
+
+    /// <summary>모니터 배율이 바뀌면 미리보기 그림을 새 배율로 다시 그린다.</summary>
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Thumbs.SetDocument(_doc);
+        Thumbs.SetCurrentPage(Pages.CurrentPage);
     }
 
     // ---------- 쪽 이동 ----------

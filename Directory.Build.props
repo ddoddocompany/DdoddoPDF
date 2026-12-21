@@ -8,7 +8,7 @@
     <ArtifactsPath>$(LOCALAPPDATA)\DdoddoPDF.build</ArtifactsPath>
     <Company>DdoddoPDF</Company>
     <Product>또또PDF리더 (DdoddoPDF)</Product>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>

@@ -78,12 +78,12 @@ public partial class HelpWindow : Window
         {
             Groups.Children.Add(new TextBlock { Text = group, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
             var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             for (int i = 0; i < rows.Length; i++)
             {
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var key = new TextBlock { Text = rows[i].Keys, Margin = new Thickness(0, 2, 8, 2) };
+                var key = new TextBlock { Text = rows[i].Keys, Margin = new Thickness(0, 2, 8, 2), TextWrapping = TextWrapping.Wrap };
                 var text = new TextBlock { Text = rows[i].Text, Margin = new Thickness(0, 2, 0, 2), TextWrapping = TextWrapping.Wrap };
                 Grid.SetRow(key, i); Grid.SetRow(text, i); Grid.SetColumn(text, 1);
                 grid.Children.Add(key); grid.Children.Add(text);

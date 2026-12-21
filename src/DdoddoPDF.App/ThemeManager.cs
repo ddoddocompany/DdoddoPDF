@@ -20,6 +20,9 @@ internal static class ThemeManager
 
     public static bool IsDark => _isDark;
 
+    /// <summary>색이 바뀐 뒤 알린다. 색을 값으로 칠해 둔 화면이 다시 칠한다.</summary>
+    public static event Action? Changed;
+
     public static void Initialize(AppThemeMode mode)
     {
         SystemEvents.UserPreferenceChanged += (_, e) =>
@@ -48,6 +51,10 @@ internal static class ThemeManager
         Set("Surface", palette.Surface);
         Set("Card", palette.Surface);
         Set("Backdrop", palette.Background);
+        Set("OnAccent", palette.OnAccent);
+        Set("Desk", palette.Desk);
+        Set("MatchBg", palette.MatchBg);
+        Set("CurrentMatchBg", palette.CurrentMatchBg);
         // 기본 컨트롤(입력 칸, 목록, 콤보 상자)도 같은 색을 쓰게 한다.
         res[SystemColors.WindowBrushKey] = Brush(palette.Surface);
         res[SystemColors.WindowTextBrushKey] = Brush(palette.Ink);
@@ -59,6 +66,7 @@ internal static class ThemeManager
             if (wr.TryGetTarget(out var w)) ApplyTitleBar(w);
             else Windows.Remove(wr);
         }
+        Changed?.Invoke();
     }
 
     /// <summary>창을 등록한다. 지금 테마의 제목 표시줄 색을 적용하고, 테마가 바뀌면 다시 적용한다.</summary>

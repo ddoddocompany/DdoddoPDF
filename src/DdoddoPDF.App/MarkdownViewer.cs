@@ -24,12 +24,10 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
     private static readonly FontFamily MonoFont = new("Consolas, D2Coding, Malgun Gothic");
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".ico", ".webp"];
 
-    // 찾은 곳 강조색: 일치하는 곳은 반투명 노랑, 지금 고른 곳은 진한 주황.
+    // 찾은 곳 강조색은 테마마다 다르다(어두운 화면의 밝은 글자가 읽히게). UiThemePalette 의 MatchBg, CurrentMatchBg.
     private const int MaxHighlights = 2000;    // 너무 많이 일치하면 앞쪽부터 이만큼만 칠한다(개수 표시는 전체)
-    private static readonly Brush MatchBrush = FrozenBrush(Color.FromArgb(0x99, 0xFF, 0xE0, 0x30));
-    private static readonly Brush CurrentMatchBrush = FrozenBrush(Color.FromArgb(0xE6, 0xFF, 0x8A, 0x1E));
-
-    private static Brush FrozenBrush(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    private Brush MatchBrush => (Brush)FindResource("MatchBg");
+    private Brush CurrentMatchBrush => (Brush)FindResource("CurrentMatchBg");
 
     private string _baseDir = "";
     private MarkdownDocument? _source;
@@ -68,6 +66,15 @@ internal sealed class MarkdownViewer : FlowDocumentScrollViewer
         BorderThickness = new Thickness(0);
         SetResourceReference(BackgroundProperty, "Surface");
         SetResourceReference(ForegroundProperty, "Ink");
+        // 기본 오른쪽 버튼 메뉴는 앱 색을 따르지 않아 직접 만든다.
+        ContextMenu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = "복사", InputGestureText = "Ctrl+C", Command = ApplicationCommands.Copy, CommandTarget = this },
+                new MenuItem { Header = "모두 선택", InputGestureText = "Ctrl+A", Command = ApplicationCommands.SelectAll, CommandTarget = this },
+            },
+        };
     }
 
     // ---------- 확대 ----------

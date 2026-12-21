@@ -1,7 +1,7 @@
 <Window x:Class="DdoddoPDF.App.AboutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="또또PDF리더 정보" Width="440" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Title="또또PDF리더 정보" Width="480" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Style="{DynamicResource DdoddoWindow}">
     <Grid>
         <StackPanel Margin="20,16">

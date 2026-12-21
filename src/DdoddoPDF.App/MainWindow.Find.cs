@@ -118,6 +118,12 @@ public partial class MainWindow
 
     private string FindKey() => $"{FindCase.IsChecked == true}|{FindBox.Text}";
 
+    /// <summary>마크다운의 찾기 강조는 색 값을 칠해 두므로, 테마가 바뀌면 다시 찾아 칠한다.</summary>
+    private void RepaintMarkdownFind()
+    {
+        if (FindOpen && MdActive) _ = FindAsync();
+    }
+
     /// <summary>마크다운 탭 찾기: 글자를 한꺼번에 찾으므로 기다리지 않는다.</summary>
     private void FindInMarkdown(MarkdownViewer viewer)
     {

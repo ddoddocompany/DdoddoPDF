@@ -11,7 +11,7 @@ namespace DdoddoPDF.App;
 /// <summary>왼쪽 미리보기 패널. 화면에 보이는 항목만 만들고 그림은 낮은 우선순위로 그린다.</summary>
 public sealed class ThumbnailList : ListBox
 {
-    private const double ThumbWidth = 110;
+    private const double ThumbWidth = 150;
     private const int CacheLimit = 200;          // 그림을 들고 있는 최대 쪽 수
 
     private sealed class Item : INotifyPropertyChanged
@@ -41,7 +41,8 @@ public sealed class ThumbnailList : ListBox
     {
         HorizontalContentAlignment = HorizontalAlignment.Center;
         BorderThickness = new Thickness(0);
-        Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7));
+        SetResourceReference(BackgroundProperty, "Panel");
+        SetResourceReference(ForegroundProperty, "Ink");
         ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
         VirtualizingPanel.SetIsVirtualizing(this, true);
         VirtualizingPanel.SetVirtualizationMode(this, VirtualizationMode.Recycling);

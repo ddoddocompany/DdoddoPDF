@@ -46,7 +46,7 @@ public sealed partial class PagesView : ScrollViewer
     {
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        Background = new SolidColorBrush(Color.FromRgb(0xE6, 0xE6, 0xE6));
+        SetResourceReference(BackgroundProperty, "Desk");
         Focusable = true;
         Content = _canvas;
         InitTextMouse();
@@ -64,6 +64,16 @@ public sealed partial class PagesView : ScrollViewer
             }
             UpdateVisible();
         };
+    }
+
+    /// <summary>화면에 만든 쪽 가운데 아직 그림이 없는 것이 있다.</summary>
+    internal bool HasPendingRender => _slots.Values.Any(s => s.Image.Source == null);
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        _renderTimer.Stop();
+        _renderTimer.Start();                    // 새 배율로 다시 그린다
     }
 
     private int _rotation;                       // 보기 회전(시계 방향 90도 단위, 0-3)

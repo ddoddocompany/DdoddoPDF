@@ -59,7 +59,7 @@ public partial class MainWindow
 
         PdfDocument doc;
         try { doc = await PdfDocument.OpenAsync(_queue, full); }
-        catch (PdfPasswordException)
+        catch (PdfPasswordException) when (!App.IsCapturing)
         {
             var dlg = new PasswordDialog(System.IO.Path.GetFileName(full), pw => PdfDocument.OpenAsync(_queue, full, pw)) { Owner = this };
             if (dlg.ShowDialog() != true || dlg.Result == null) return;   // 취소하면 탭을 만들지 않는다
@@ -75,7 +75,7 @@ public partial class MainWindow
         var tab = new DocTab
         {
             Doc = doc, Path = full, Page = Math.Clamp(startPage, 0, Math.Max(0, doc.PageCount - 1)),
-            Annotations = LoadAnnotations(full).ToList(),
+            Annotations = App.IsCapturing ? [] : LoadAnnotations(full).ToList(),
         };
         switch (App.Settings.DefaultZoom)
         {
@@ -132,13 +132,17 @@ public partial class MainWindow
     /// <summary>설정이 켜져 있으면 그 파일을 마지막에 보던 쪽(0부터)을 돌려준다.</summary>
     private int RememberedPage(string fullPath)
     {
-        if (!App.Settings.RememberLastPage) return 0;
+        if (App.IsCapturing || !App.Settings.RememberLastPage) return 0;
         var entry = _recent.Load().FirstOrDefault(e => string.Equals(e.FilePath, fullPath, StringComparison.OrdinalIgnoreCase));
         return entry == null ? 0 : Math.Max(0, entry.LastPage - 1);
     }
 
     private void ShowOpenError(Exception ex)
-        => MessageBox.Show(this, $"파일을 열 수 없습니다.\n{ex.Message}", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    {
+        // 촬영 모드는 누를 사람이 없으므로 안내 창을 띄우지 않는다.
+        if (App.IsCapturing) { Console.Error.WriteLine(ex.Message); return; }
+        MessageBox.Show(this, $"파일을 열 수 없습니다.\n{ex.Message}", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
 
     // ---------- 전환 ----------
 
@@ -250,6 +254,7 @@ public partial class MainWindow
 
     private void TryRecord(string path, int page)
     {
+        if (App.IsCapturing) return;
         try { _recent.RecordOpen(path, page); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* 기록을 못 남겨도 문서는 본다 */ }
     }
@@ -278,13 +283,13 @@ public partial class MainWindow
             bool active = ReferenceEquals(tab, _tabs.Active);
             var label = new TextBlock
             {
-                Text = tab.Name, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = tab.Name, MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center, ToolTip = tab.Path,
                 FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
             };
             var close = new Button
             {
-                Content = "×", Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(6, 0, 0, 0), MinWidth = 0,
+                Content = "×", Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(6, 0, 0, 0), MinWidth = 0,
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = "탭 닫기 (Ctrl+W)",
                 Focusable = false,
             };
@@ -295,7 +300,7 @@ public partial class MainWindow
             var header = new Border
             {
                 BorderThickness = new Thickness(1, 1, 1, 0), CornerRadius = new CornerRadius(6, 6, 0, 0),
-                Padding = new Thickness(10, 4, 4, 4), Margin = new Thickness(0, 0, 2, 0), Cursor = Cursors.Hand,
+                Padding = new Thickness(12, 6, 6, 6), Margin = new Thickness(0, 0, 2, 0), Cursor = Cursors.Hand,
                 Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { label, close } },
             };
             if (active) header.SetResourceReference(Border.BackgroundProperty, "Surface");
@@ -325,7 +330,8 @@ public partial class MainWindow
 
     private void RefreshRecent()
     {
-        var items = _recent.Load().Select(e => new RecentItem(e)).ToList();
+        // 촬영한 그림에 사용자의 파일 목록이 들어가지 않게 한다.
+        var items = (App.IsCapturing ? [] : _recent.Load()).Select(e => new RecentItem(e)).ToList();
         RecentList.ItemsSource = items;
         RecentSection.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

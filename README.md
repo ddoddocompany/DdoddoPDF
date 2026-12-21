@@ -15,6 +15,10 @@
 
 <p align="center"><a href="#english">English</a></p>
 
+<p align="center">
+  <img src="docs/screenshot.png" width="860" alt="또또PDF리더 어두운 화면: 왼쪽 목차, 오른쪽 PDF 본문">
+</p>
+
 ---
 
 ## 특징
@@ -23,7 +27,7 @@
 
 - **여러 가지 열기 방법.** `열기` 버튼, `Ctrl+O`, 창에 끌어다 놓기, 파일 더블클릭(설치할 때 연결을 고른 경우)으로 열어요. 암호가 걸린 PDF도 열 수 있어요.
 - **보기 조절.** 연속 스크롤, 확대·축소, 너비 맞춤, 쪽 맞춤, 90도 회전을 지원해요. 회전은 보기만 바뀌고 원본 파일은 그대로예요.
-- **미리보기와 목차.** 왼쪽 패널에서 쪽 미리보기와 목차를 봐요.
+- **미리보기와 목차.** 왼쪽 패널에서 쪽 미리보기와 목차를 봐요. 패널은 끌어서 넓힐 수 있고, 긴 제목은 줄을 바꿔 보여 줘요. (v0.2.1)
 - **찾기와 복사.** 문서 안에서 찾고, 글자를 끌어서 골라 복사해요.
 - **링크.** 문서 안 링크는 해당 쪽으로 이동하고, 웹 주소는 한 번 물어본 뒤 열어요.
 - **형광펜과 메모.** 글자를 고른 뒤 마우스 오른쪽 버튼이나 `Ctrl+H`로 칠해요. 노랑, 초록, 분홍 중에서 고르고 짧은 메모도 붙일 수 있어요. 메모가 있는 곳에 마우스를 올리면 메모가 보이고, 오른쪽 버튼으로 메모를 고치거나 형광펜을 지울 수 있어요. 다시 열면 그대로 불러와요. (v0.2.0)
@@ -46,6 +50,7 @@
 - **탭.** PDF와 마크다운을 탭으로 나란히 열고 `Ctrl+Tab`으로 오갈 수 있어요. 같은 파일을 또 열면 이미 열린 탭으로 이동해요.
 - **최근 파일.** 파일을 열지 않았을 때는 최근에 연 파일 목록이 나와요. PDF는 마지막으로 본 쪽도 기억해요.
 - **설정.** 시작할 때 마지막 문서 다시 열기, 기본 확대, 화면 색(윈도우 설정 따르기·밝게·어둡게)을 고를 수 있어요.
+- **읽기 편한 화면.** 높은 해상도 모니터에서도 잘 읽히게 글자와 단추를 키웠고, 어두운 화면에서 글자가 묻히지 않게 색을 다듬었어요. (v0.2.1)
 
 ## 사용법
 
@@ -114,6 +119,13 @@ dotnet test
 
 빌드 결과물은 `%LOCALAPPDATA%\DdoddoPDF.build`에 생겨요.
 
+소개 화면(`docs/screenshot.png`)을 다시 찍으려면 (Python 3 필요):
+
+```powershell
+python tools\make-sample-pdf.py $env:TEMP\sample.pdf
+dotnet run --project src\DdoddoPDF.App -- --capture-screenshot docs\screenshot.png $env:TEMP\sample.pdf
+```
+
 설치 파일과 ZIP까지 만들려면 (Inno Setup 6 필요):
 
 ```powershell
@@ -128,9 +140,9 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test -Package
 | `src/DdoddoPDF.App` | 화면 (WPF) |
 | `tests/DdoddoPDF.Tests` | 자동 테스트 |
 | `installer` | 설치 파일 스크립트 (Inno Setup) |
-| `tools` | PDFium 받기, 아이콘 만들기 스크립트 |
+| `tools` | PDFium 받기, 아이콘 만들기, 예시 문서 만들기 스크립트 |
 | `third_party/pdfium` | PDFium 버전 정보와 라이선스 |
-| `docs` | 기획서, 기술 설계서, 화면 설계서, 개발 준비 문서 |
+| `docs` | 기획서, 기술 설계서, 화면 설계서, 개발 준비 문서, 소개 화면 |
 
 ## 라이선스
 
@@ -146,6 +158,7 @@ DdoddoPDF is a free, lightweight PDF viewer for Windows 10/11 (64-bit) that also
 - New in v0.2.0: highlight PDF text in yellow, green or pink and attach short notes. The original PDF is never modified; highlights are stored separately on your PC (`%LOCALAPPDATA%\DdoddoPDF\annotations`).
 - New in v0.2.0: Markdown search highlights every match, and relative `.md` links open in a new tab.
 - Markdown is view-only and cannot be printed yet.
+- New in v0.2.1: larger text and controls, a wider outline panel that wraps long titles, and readable dark mode.
 - Tabs for multiple documents, recent files, and light or dark colors.
 
 Download the installer from [Releases](../../releases/latest).

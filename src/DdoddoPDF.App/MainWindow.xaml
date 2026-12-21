@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:DdoddoPDF.App"
-        Title="또또PDF리더" Height="800" Width="1000" AllowDrop="True"
+        Title="또또PDF리더" Height="860" Width="1200" MinHeight="420" MinWidth="640" AllowDrop="True"
+        WindowStartupLocation="CenterScreen"
         Drop="Window_Drop" PreviewKeyDown="Window_KeyDown"
         Style="{DynamicResource DdoddoWindow}">
     <Grid>
@@ -15,30 +16,31 @@
                 <Style TargetType="Button" BasedOn="{StaticResource ToolButton}"/>
                 <Style x:Key="ToolSep" TargetType="Rectangle">
                     <Setter Property="Width" Value="1"/>
-                    <Setter Property="Height" Value="18"/>
+                    <Setter Property="Height" Value="20"/>
                     <Setter Property="Margin" Value="6,0"/>
                     <Setter Property="Fill" Value="{DynamicResource Line}"/>
                 </Style>
             </Border.Resources>
-            <DockPanel LastChildFill="False">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                 <Button Content="설정" ToolTip="설정" Click="Settings_Click"/>
                 <Button Content="정보" ToolTip="정보·후원·라이선스" Click="About_Click"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal">
+            <!-- 창이 좁으면 잘리지 않고 다음 줄로 넘어간다 -->
+            <WrapPanel>
                 <Button Content="열기" ToolTip="열기 (Ctrl+O)" Click="Open_Click"/>
                 <Button x:Name="PrintButton" Content="인쇄" ToolTip="인쇄 (Ctrl+P)" Click="Print_Click" IsEnabled="False"/>
                 <Rectangle Style="{StaticResource ToolSep}"/>
                 <Button Content="패널" ToolTip="미리보기·목차 패널 (F4)" Click="TogglePanel_Click"/>
                 <Rectangle Style="{StaticResource ToolSep}"/>
                 <Button x:Name="PrevButton" Content="◀" ToolTip="이전 쪽" Click="Prev_Click"/>
-                <TextBox x:Name="PageBox" Width="44" Margin="2,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
+                <TextBox x:Name="PageBox" Width="54" Margin="2,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
                          ToolTip="쪽 번호 (Ctrl+G)" KeyDown="PageBox_KeyDown" GotKeyboardFocus="PageBox_GotFocus"/>
                 <TextBlock x:Name="PageCountText" Text="/ 0" VerticalAlignment="Center" Margin="4,0"/>
                 <Button x:Name="NextButton" Content="▶" ToolTip="다음 쪽" Click="Next_Click"/>
                 <Rectangle Style="{StaticResource ToolSep}"/>
                 <Button Content="−" ToolTip="축소 (Ctrl+-)" Click="ZoomOut_Click"/>
-                <ComboBox x:Name="ZoomBox" Width="90" Margin="2,0" IsEditable="True" VerticalContentAlignment="Center"
+                <ComboBox x:Name="ZoomBox" Width="108" Margin="2,0" IsEditable="True" VerticalContentAlignment="Center"
                           SelectionChanged="ZoomBox_SelectionChanged" KeyDown="ZoomBox_KeyDown"/>
                 <Button Content="+" ToolTip="확대 (Ctrl++)" Click="ZoomIn_Click"/>
                 <Button Content="너비 맞춤" ToolTip="너비 맞춤 (Ctrl+0)" Click="FitWidth_Click"/>
@@ -51,11 +53,11 @@
                     <TextBlock x:Name="PrintStatus" VerticalAlignment="Center" Margin="10,0,4,0"/>
                     <Button Content="인쇄 취소" Click="PrintCancel_Click"/>
                 </StackPanel>
-            </StackPanel>
+            </WrapPanel>
             </DockPanel>
         </Border>
         <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}"
-                BorderThickness="0,1,0,0" Padding="12,4" Visibility="Collapsed">
+                BorderThickness="0,1,0,0" Padding="12,6" Visibility="Collapsed">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
                     <Button Style="{StaticResource TextLink}" ToolTip="또또PDF리더 후원하기" Click="Support_Click">
@@ -63,9 +65,9 @@
                     </Button>
                     <Button Style="{StaticResource TextLink}" Content="정보" Margin="12,0,0,0" Click="About_Click"/>
                 </StackPanel>
-                <TextBlock x:Name="StatusSize" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="12" Margin="16,0,0,0"/>
-                <TextBlock x:Name="StatusZoom" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="12" Margin="16,0,0,0"/>
-                <TextBlock x:Name="StatusPage" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="StatusSize" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="13" Margin="16,0,0,0"/>
+                <TextBlock x:Name="StatusZoom" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="13" Margin="16,0,0,0"/>
+                <TextBlock x:Name="StatusPage" Foreground="{DynamicResource Muted}" FontSize="13"/>
             </DockPanel>
         </Border>
         <Grid>
@@ -85,14 +87,15 @@
                               SelectedItemChanged="Outline_SelectedItemChanged"
                               PreviewMouseLeftButtonUp="Outline_MouseUp">
                         <TreeView.ItemContainerStyle>
-                            <Style TargetType="TreeViewItem">
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-                                <Setter Property="Padding" Value="2,2"/>
                             </Style>
                         </TreeView.ItemContainerStyle>
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}"/>
+                                <!-- 긴 제목은 세 줄까지 줄바꿈하고, 전체 제목은 말풍선으로 본다 -->
+                                <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap"
+                                           TextTrimming="CharacterEllipsis" LineHeight="21" MaxHeight="63"/>
                             </HierarchicalDataTemplate>
                         </TreeView.ItemTemplate>
                     </TreeView>
@@ -111,9 +114,9 @@
                     <Style TargetType="Button" BasedOn="{StaticResource ToolButton}"/>
                 </Border.Resources>
                 <StackPanel Orientation="Horizontal">
-                    <TextBox x:Name="FindBox" Width="180" VerticalContentAlignment="Center" ToolTip="찾을 말"
+                    <TextBox x:Name="FindBox" Width="200" VerticalContentAlignment="Center" ToolTip="찾을 말"
                              TextChanged="FindBox_TextChanged" KeyDown="FindBox_KeyDown"/>
-                    <TextBlock x:Name="FindCount" Width="96" TextAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="FindCount" Width="108" TextAlignment="Center" VerticalAlignment="Center"/>
                     <Button x:Name="FindPrevButton" Content="▲" ToolTip="이전 (Shift+F3)" Click="FindPrev_Click"/>
                     <Button x:Name="FindNextButton" Content="▼" ToolTip="다음 (F3)" Click="FindNext_Click"/>
                     <CheckBox x:Name="FindCase" Content="Aa" ToolTip="대소문자 구분" VerticalAlignment="Center" Margin="6,0"
@@ -122,8 +125,8 @@
                 </StackPanel>
             </Border>
             <Grid x:Name="EmptyView" Grid.ColumnSpan="3" Background="{DynamicResource Surface}">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
-                    <TextBlock Text="PDF·마크다운 파일을 끌어다 놓거나 [파일 열기]를 누르세요" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="620" Margin="16,0">
+                    <TextBlock Text="PDF·마크다운 파일을 끌어다 놓거나 [파일 열기]를 누르세요" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                     <Button Content="파일 열기" Click="Open_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Padding="26,8" Margin="0,16,0,24"/>
                     <Border x:Name="RecentSection" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12,10">
                       <StackPanel>
@@ -137,7 +140,7 @@
                                 </ContextMenu>
                             </ListBox.Resources>
                             <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                     <EventSetter Event="MouseLeftButtonUp" Handler="RecentItem_Click"/>
                                     <Setter Property="ContextMenu" Value="{StaticResource RecentItemMenu}"/>
@@ -161,10 +164,10 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                            <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource Muted}" FontSize="12.5" TextTrimming="CharacterEllipsis"
                                                        ToolTip="{Binding Path}"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" Text="{Binding Info}" Foreground="{DynamicResource Muted}" FontSize="11"
+                                        <TextBlock Grid.Column="1" Text="{Binding Info}" Foreground="{DynamicResource Muted}" FontSize="12.5"
                                                    VerticalAlignment="Center" Margin="12,0,4,0"/>
                                     </Grid>
                                 </DataTemplate>
@@ -179,7 +182,7 @@
         <Grid x:Name="PresentView" Background="Black" Visibility="Collapsed" Cursor="None"
               MouseLeftButtonDown="Present_LeftDown" MouseRightButtonDown="Present_RightDown" SizeChanged="Present_SizeChanged">
             <Image x:Name="PresentImage" Stretch="Uniform"/>
-            <TextBlock x:Name="PresentPageText" Foreground="#99FFFFFF" FontSize="13" Margin="0,0,14,10"
+            <TextBlock x:Name="PresentPageText" Foreground="#99FFFFFF" FontSize="14" Margin="0,0,14,10"
                        HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
         </Grid>
     </Grid>
