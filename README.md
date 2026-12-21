@@ -1,35 +1,65 @@
-# 또또PDF리더 (DdoddoPDF)
+<p align="center">
+  <img src="src/DdoddoPDF.App/Assets/app-source.png" width="112" alt="또또PDF리더 아이콘">
+</p>
 
-가볍고 빠른 윈도우용 PDF 뷰어예요. 광고도, 계정도, 로그인도 없어요.
-PDF뿐 아니라 마크다운(`.md`, `.markdown`) 문서도 같은 창에서 열어 볼 수 있어요.
+<h1 align="center">또또PDF리더 (DdoddoPDF)</h1>
 
-## 이런 걸 할 수 있어요
+<p align="center">가볍고 빠른 Windows용 PDF 뷰어예요.</p>
+
+<p align="center">광고도, 계정도, 로그인도 없어요. PDF뿐 아니라 마크다운(.md, .markdown) 문서도 같은 창에서 열어 볼 수 있어요.</p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>설치 파일 내려받기</b></a> ·
+  Windows 10/11 64비트 · 무료 · MIT 라이선스
+</p>
+
+<p align="center"><a href="#english">English</a></p>
+
+---
+
+## 특징
 
 ### PDF 보기
-- 파일 열기: `열기` 버튼, `Ctrl+O`, 창에 끌어다 놓기, 파일을 더블클릭해서 열기(설치할 때 연결을 고른 경우)
-- 연속 스크롤, 확대·축소, 너비 맞춤, 쪽 맞춤, 90도 회전(보기만 바뀌고 원본 파일은 그대로예요)
-- 왼쪽 패널에서 쪽 미리보기와 목차 보기
-- 문서 안에서 찾기, 글자 끌어서 고르기, 복사
-- 문서 안 링크는 해당 쪽으로 이동, 웹 주소는 한 번 물어본 뒤 열기
-- 암호가 걸린 PDF 열기
-- 인쇄(전체, 현재 쪽, 쪽 범위 지정)
-- 전체 화면, 발표 모드(한 쪽씩 화면에 꽉 차게)
-- 형광펜과 메모: 글자를 고른 뒤 마우스 오른쪽 버튼이나 `Ctrl+H`로 칠해요. 노랑, 초록, 분홍 중에서 고르고 짧은 메모도 붙일 수 있어요. 메모가 있는 곳에 마우스를 올리면 메모가 보이고, 오른쪽 버튼으로 메모를 고치거나 형광펜을 지울 수 있어요.
+
+- **여러 가지 열기 방법.** `열기` 버튼, `Ctrl+O`, 창에 끌어다 놓기, 파일 더블클릭(설치할 때 연결을 고른 경우)으로 열어요. 암호가 걸린 PDF도 열 수 있어요.
+- **보기 조절.** 연속 스크롤, 확대·축소, 너비 맞춤, 쪽 맞춤, 90도 회전을 지원해요. 회전은 보기만 바뀌고 원본 파일은 그대로예요.
+- **미리보기와 목차.** 왼쪽 패널에서 쪽 미리보기와 목차를 봐요.
+- **찾기와 복사.** 문서 안에서 찾고, 글자를 끌어서 골라 복사해요.
+- **링크.** 문서 안 링크는 해당 쪽으로 이동하고, 웹 주소는 한 번 물어본 뒤 열어요.
+- **형광펜과 메모.** 글자를 고른 뒤 마우스 오른쪽 버튼이나 `Ctrl+H`로 칠해요. 노랑, 초록, 분홍 중에서 고르고 짧은 메모도 붙일 수 있어요. 메모가 있는 곳에 마우스를 올리면 메모가 보이고, 오른쪽 버튼으로 메모를 고치거나 형광펜을 지울 수 있어요. 다시 열면 그대로 불러와요. (v0.2.0)
+- **인쇄.** 전체, 현재 쪽, 쪽 범위를 골라 인쇄해요.
+- **전체 화면과 발표 모드.** 발표 모드에서는 한 쪽씩 화면에 꽉 차게 보여 줘요.
 
 ### 마크다운 보기
-- 제목, 문단, **굵게**, *기울임*, ~~취소선~~, `코드`
-- 목록(번호 있는 것, 없는 것, 할 일 목록), 인용, 가로선, 코드 블록, 표
-- 링크: 웹 주소(`http`, `https`, `mailto`)는 열기 전에 한 번 물어보고 열어요. `file:` 같은 주소는 열지 않아요.
-- 문서 안에 `docs/guide.md`, `./notes.md`, `../README.md` 처럼 상대 경로로 적은 `.md` 링크를 누르면 새 탭에서 열려요. 컴퓨터 전체 경로나 네트워크 경로로 적은 링크, 없는 파일은 열지 않아요.
-- 그림: 문서 위치를 기준으로 상대 경로로 적은 그림(png, jpg, gif, bmp 등)을 보여 줘요. 웹 주소나 컴퓨터 전체 경로로 적은 그림, 파일이 없는 그림은 설명 글자만 보여 줘요.
-- 한글 파일이 깨지지 않아요. UTF-8(BOM이 있든 없든)을 먼저 읽고, 아니면 윈도우 기본 인코딩으로 다시 읽어요.
-- 창 색(밝게·어둡게)에 맞춰 문서 색도 바뀌어요.
-- `Ctrl+F`로 찾으면 일치하는 곳이 모두 노랗게 표시되고, 지금 보고 있는 곳은 주황색이에요. `Ctrl+휠`로 글자 확대·축소, 글자 끌어서 `Ctrl+C`로 복사
+
+- **문서 모양 그대로.** 제목, 문단, **굵게**, *기울임*, ~~취소선~~, `코드`, 목록(번호 있는 것, 없는 것, 할 일 목록), 인용, 가로선, 코드 블록, 표를 보여 줘요.
+- **웹 링크.** 웹 주소(`http`, `https`, `mailto`)는 열기 전에 한 번 물어보고 열어요. `file:` 같은 주소는 열지 않아요.
+- **문서 링크.** `docs/guide.md`, `./notes.md`, `../README.md`처럼 상대 경로로 적은 `.md` 링크를 누르면 새 탭에서 열려요. 컴퓨터 전체 경로나 네트워크 경로로 적은 링크, 없는 파일은 열지 않아요. (v0.2.0)
+- **그림.** 문서 위치를 기준으로 상대 경로로 적은 그림(png, jpg, gif, bmp 등)을 보여 줘요. 웹 주소나 컴퓨터 전체 경로로 적은 그림, 파일이 없는 그림은 설명 글자만 보여 줘요.
+- **한글 인코딩.** 한글 파일이 깨지지 않아요. UTF-8(BOM이 있든 없든)을 먼저 읽고, 아니면 윈도우 기본 인코딩으로 다시 읽어요.
+- **화면 색.** 창 색(밝게·어둡게)에 맞춰 문서 색도 바뀌어요.
+- **찾기 전체 강조.** `Ctrl+F`로 찾으면 일치하는 곳이 모두 노랗게 표시되고, 지금 보고 있는 곳은 주황색이에요. (v0.2.0)
+- **확대와 복사.** `Ctrl+휠`로 글자를 확대·축소하고, 글자를 끌어서 `Ctrl+C`로 복사해요.
 
 ### 함께 쓰기
-- PDF와 마크다운을 탭으로 나란히 열고 `Ctrl+Tab`으로 오갈 수 있어요. 같은 파일을 또 열면 이미 열린 탭으로 이동해요.
-- 파일을 열지 않았을 때는 최근에 연 파일 목록이 나와요. PDF는 마지막으로 본 쪽도 기억해요.
-- 설정에서 시작할 때 마지막 문서 다시 열기, 기본 확대, 화면 색(윈도우 설정 따르기·밝게·어둡게)을 고를 수 있어요.
+
+- **탭.** PDF와 마크다운을 탭으로 나란히 열고 `Ctrl+Tab`으로 오갈 수 있어요. 같은 파일을 또 열면 이미 열린 탭으로 이동해요.
+- **최근 파일.** 파일을 열지 않았을 때는 최근에 연 파일 목록이 나와요. PDF는 마지막으로 본 쪽도 기억해요.
+- **설정.** 시작할 때 마지막 문서 다시 열기, 기본 확대, 화면 색(윈도우 설정 따르기·밝게·어둡게)을 고를 수 있어요.
+
+## 사용법
+
+1. `열기` 버튼이나 `Ctrl+O`로 파일을 골라요. 창에 끌어다 놓아도 돼요.
+2. 왼쪽 패널(`F4`)의 쪽 미리보기와 목차로 PDF 안을 옮겨 다녀요.
+3. `Ctrl+F`로 내용을 찾고, PDF에서는 글자를 고른 뒤 `Ctrl+H`로 형광펜을 칠해요.
+4. 파일을 더 열면 탭으로 늘어나요. `Ctrl+Tab`으로 오가요.
+
+## 지원 형식
+
+| 형식 | 확장자 | 보기 | 찾기·복사 | 인쇄 | 형광펜·메모 |
+|---|---|:---:|:---:|:---:|:---:|
+| PDF | `.pdf` | ✓ | ✓ | ✓ | ✓ |
+| 마크다운 | `.md`, `.markdown` | ✓ | ✓ | | |
 
 ## 단축키
 
@@ -52,44 +82,70 @@ PDF뿐 아니라 마크다운(`.md`, `.markdown`) 문서도 같은 창에서 열
 | `F11` | 전체 화면 |
 | `F1` | 도움말 |
 
-## 바뀐 점
+## 알아 둘 점
 
-### v0.2.0
-- 마크다운 찾기: 일치하는 곳을 모두 노랗게, 지금 곳을 주황색으로 보여 줘요.
-- 마크다운 링크: 상대 경로로 적은 `.md` 문서를 새 탭에서 열어요.
-- PDF 형광펜과 메모: 노랑·초록·분홍 형광펜과 짧은 메모를 칠하고, 다시 열면 그대로 불러와요.
-
-### v0.1.0
-- 처음 나온 버전이에요. PDF와 마크다운 보기, 찾기, 인쇄, 탭, 발표 모드를 지원해요.
-
-## 설치하기
-
-1. [Releases 페이지](https://github.com/ddoddocompany/DdoddoPDF/releases/latest)에서 `DdoddoPDF-버전-setup.exe`를 내려받아 실행해요.
-2. 설치할 때 `.pdf`, `.md` 파일을 이 프로그램으로 열지 고를 수 있어요. 둘 다 처음에는 꺼져 있어요.
-3. 설치 파일은 관리자 권한 없이 내 계정 폴더에 설치돼요. 별도의 .NET 설치도 필요 없어요.
-
-설치 없이 쓰고 싶다면 같은 페이지의 압축 파일(zip)을 풀고 `DdoddoPDF.exe`를 실행해요.
-
-- 필요한 환경: 64비트 윈도우 10(버전 2004) 이상, 윈도우 11
-
-## 알아 두세요
 - 마크다운은 보기 전용이고 인쇄는 아직 지원하지 않아요.
 - 마크다운 안의 HTML 태그는 화면에 나타나지 않고, `<br>`와 `<img>`만 읽어요.
 - PDF 파일은 읽기만 하고 고치거나 저장하지 않아요. 형광펜과 메모는 PDF 안이 아니라 내 컴퓨터(`%LOCALAPPDATA%\DdoddoPDF\annotations`)에 따로 저장돼요. 그래서 다른 프로그램에서 같은 PDF를 열면 보이지 않고, 파일 위치를 옮기면 다시 불러오지 못해요.
 - 마크다운에서 일치하는 곳이 아주 많으면(2,000곳 넘음) 앞쪽 2,000곳만 노랗게 칠하고, 찾은 개수는 전체로 보여 줘요.
 
-## 직접 만들기
+## 설치
 
-.NET 10 SDK가 필요해요.
+[Releases](../../releases/latest)에서 `DdoddoPDF-<버전>-setup.exe`를 받아 실행해요.
+
+- 관리자 권한 없이 내 계정 폴더에 설치돼요.
+- .NET 런타임이 들어 있어서 따로 설치할 것이 없어요.
+- 아직 코드 서명 인증서가 없어서, 처음 실행할 때 "Windows의 PC 보호" 창이 뜰 수 있어요. **추가 정보 → 실행**을 눌러 주세요. 소스 코드가 공개돼 있어 어떤 프로그램인지 직접 확인할 수도 있어요.
+- 설치할 때 `.pdf`, `.md`(`.markdown`) 파일을 이 프로그램으로 열지 고를 수 있어요. 둘 다 처음에는 꺼져 있어요.
+- 설치 없이 쓰려면 `DdoddoPDF-<버전>-win-x64.zip`을 받아 압축을 풀고 `DdoddoPDF.exe`를 실행해요.
+- 윈도우 10(2004 이상) 또는 윈도우 11, 64비트가 필요해요.
+
+## 빌드
+
+필요: Windows 10/11 x64, .NET 10 SDK
+
+PDFium DLL은 저장소에 없어서, 처음 한 번은 받아 와야 해요.
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File tools\fetch-pdfium.ps1
 dotnet build
 dotnet test
-powershell -ExecutionPolicy Bypass -File build.ps1 -Package   # 설치 파일과 zip (Inno Setup 6 필요)
 ```
 
-설계 문서는 `docs` 폴더에 있어요.
+빌드 결과물은 `%LOCALAPPDATA%\DdoddoPDF.build`에 생겨요.
+
+설치 파일과 ZIP까지 만들려면 (Inno Setup 6 필요):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 -Test -Package
+```
+
+## 구조
+
+| 폴더 | 내용 |
+|---|---|
+| `src/DdoddoPDF.Core` | PDFium 연결, 마크다운 해석, 형광펜·설정·최근 파일 저장 등 핵심 기능 |
+| `src/DdoddoPDF.App` | 화면 (WPF) |
+| `tests/DdoddoPDF.Tests` | 자동 테스트 |
+| `installer` | 설치 파일 스크립트 (Inno Setup) |
+| `tools` | PDFium 받기, 아이콘 만들기 스크립트 |
+| `third_party/pdfium` | PDFium 버전 정보와 라이선스 |
+| `docs` | 기획서, 기술 설계서, 화면 설계서, 개발 준비 문서 |
 
 ## 라이선스
 
-MIT. PDF 그리기에 PDFium을 사용해요. 제3자 라이선스는 `THIRD-PARTY-NOTICES.txt`에 있고 배포 파일에도 들어 있어요.
+- 또또PDF리더 코드: MIT ([LICENSE.txt](LICENSE.txt))
+- PDF 그리기: [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD 3-Clause 등)
+- 제3자 고지 전문은 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)에 있고, 배포 파일에도 들어 있어요.
+
+## English
+
+DdoddoPDF is a free, lightweight PDF viewer for Windows 10/11 (64-bit) that also opens Markdown files (`.md`, `.markdown`) in the same window. No ads, no account, no sign-in. The interface is in Korean.
+
+- PDF: continuous scrolling, zoom, fit width or page, rotation, thumbnails and outline, text search and copy, password-protected files, printing, full screen and presentation mode.
+- New in v0.2.0: highlight PDF text in yellow, green or pink and attach short notes. The original PDF is never modified; highlights are stored separately on your PC (`%LOCALAPPDATA%\DdoddoPDF\annotations`).
+- New in v0.2.0: Markdown search highlights every match, and relative `.md` links open in a new tab.
+- Markdown is view-only and cannot be printed yet.
+- Tabs for multiple documents, recent files, and light or dark colors.
+
+Download the installer from [Releases](../../releases/latest).
