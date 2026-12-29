@@ -21,9 +21,6 @@ public sealed partial class PagesView
     private ToolTip? _memoTip;
     private PdfAnnotation? _tipFor;
 
-    /// <summary>형광펜이 바뀌었다(추가·메모 수정·삭제). 저장은 받는 쪽에서 한다.</summary>
-    public event EventHandler? AnnotationsChanged;
-
     public IReadOnlyList<PdfAnnotation> Annotations => _annotations;
 
     private static Brush BrushOf(HighlightColor c) => c switch { HighlightColor.Green => GreenBrush, HighlightColor.Pink => PinkBrush, _ => YellowBrush };
@@ -34,18 +31,12 @@ public sealed partial class PagesView
         _canvas.MouseLeave += (_, _) => HideMemoTip();
     }
 
-    /// <summary>지금 문서의 형광펜 목록을 바꿔 끼운다(탭을 바꿀 때, 문서를 열 때).</summary>
+    /// <summary>글자 형광펜 목록만 바꿔 끼운다.</summary>
     public void SetAnnotations(IEnumerable<PdfAnnotation> list)
     {
         HideMemoTip();
         _annotations = list.ToList();
         DrawOverlays();
-    }
-
-    private void RaiseAnnotationsChanged()
-    {
-        DrawOverlays();
-        AnnotationsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ---------- 추가 ----------
@@ -75,9 +66,8 @@ public sealed partial class PagesView
         catch (Exception ex) when (ex is PdfException or ObjectDisposedException) { return false; }
         if (created.Count == 0) return false;
         _lastColor = color;
-        _annotations.AddRange(created);
         ClearSelection();
-        RaiseAnnotationsChanged();
+        Commit(Marks with { Annotations = [.. _annotations, .. created] });
         return true;
     }
 
@@ -165,8 +155,18 @@ public sealed partial class PagesView
         if (IsRegionCapturing) { CancelRegionCapture(); e.Handled = true; return; }   // 오른쪽 버튼 = 캡처 취소
         var hit = AnnotationAt(Mouse.GetPosition(_canvas));
         var menu = new ContextMenu();
+        if (TextEditAt(Mouse.GetPosition(_canvas)) is { } text)
+        {
+            var change = new MenuItem { Header = text.Kind == TextEditKind.Replace ? "고친 문구 다시 고치기…" : "덧쓴 글 고치기…" };
+            change.Click += (_, _) => EditTextEdit(text);
+            var remove = new MenuItem { Header = text.Kind == TextEditKind.Replace ? "문구 고침 없애기" : "덧쓴 글 지우기" };
+            remove.Click += (_, _) => DeleteTextEdit(text);
+            menu.Items.Add(change);
+            menu.Items.Add(remove);
+        }
         if (hit != null)
         {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             var edit = new MenuItem { Header = "형광펜 메모 보기·고치기…" };
             edit.Click += (_, _) => EditAnnotation(hit);
             var delete = new MenuItem { Header = "형광펜 지우기" };
@@ -201,14 +201,14 @@ public sealed partial class PagesView
         if (dlg.ShowDialog() != true) return;
         int i = _annotations.IndexOf(a);
         if (i < 0) return;
-        _annotations[i] = a with { Color = dlg.Color, Memo = dlg.Memo };
+        var list = _annotations.ToList();
+        list[i] = a with { Color = dlg.Color, Memo = dlg.Memo };
         _lastColor = dlg.Color;
-        RaiseAnnotationsChanged();
+        Commit(Marks with { Annotations = list });
     }
 
     private void DeleteAnnotation(PdfAnnotation a)
     {
-        if (!_annotations.Remove(a)) return;
-        RaiseAnnotationsChanged();
+        if (_annotations.Contains(a)) Commit(Marks with { Annotations = _annotations.Where(x => !ReferenceEquals(x, a)).ToList() });
     }
 }

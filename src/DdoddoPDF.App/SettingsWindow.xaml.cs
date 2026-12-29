@@ -1,5 +1,7 @@
 using System.Windows;
+using DdoddoPDF.App.Services;
 using DdoddoPDF.Core;
+using Microsoft.Win32;
 
 namespace DdoddoPDF.App;
 
@@ -29,6 +31,28 @@ public partial class SettingsWindow : Window
         ViewTwoRadio.IsChecked = s.DefaultView == DefaultViewMode.TwoPage;
         ViewOneRadio.IsChecked = s.DefaultView != DefaultViewMode.TwoPage;
         CoverBox.IsChecked = s.TwoPageShowCover;
+        PrintWatchBox.IsChecked = s.PrintWatchEnabled;
+        PrintFolderBox.Text = PrintDropWatcher.ResolveFolder(s.PrintWatchFolder);
+    }
+
+    private void BrowsePrintFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "PDF 인쇄 받기 폴더" };
+        if (dlg.ShowDialog(this) == true) PrintFolderBox.Text = dlg.FolderName;
+    }
+
+    private void PrintGuide_Click(object sender, RoutedEventArgs e)
+    {
+        var guide = new PrintGuideWindow(PrintDropWatcher.ResolveFolder(PrintFolderBox.Text), PrintWatchBox.IsChecked == true) { Owner = this };
+        guide.ShowDialog();
+        if (guide.EnableRequested) PrintWatchBox.IsChecked = true;
+    }
+
+    /// <summary>기본 폴더는 빈 값으로 저장해 PC 마다 그 PC 의 내 문서를 쓰게 한다.</summary>
+    private string PrintFolderSetting()
+    {
+        string text = PrintFolderBox.Text.Trim();
+        return string.Equals(text, PrintDropWatcher.DefaultFolder, StringComparison.OrdinalIgnoreCase) ? "" : text;
     }
 
     private void Defaults_Click(object sender, RoutedEventArgs e) => Show(new AppSettings());
@@ -45,6 +69,8 @@ public partial class SettingsWindow : Window
                 : ThemeDarkRadio.IsChecked == true ? AppThemeMode.Dark : AppThemeMode.System,
             DefaultView = ViewTwoRadio.IsChecked == true ? DefaultViewMode.TwoPage : DefaultViewMode.Continuous,
             TwoPageShowCover = CoverBox.IsChecked == true,
+            PrintWatchEnabled = PrintWatchBox.IsChecked == true,
+            PrintWatchFolder = PrintFolderSetting(),
         };
         if (!App.TrySaveSettings(next))
             MessageBox.Show(this, "설정을 파일에 저장하지 못했습니다. 이번 실행 동안만 적용됩니다.", "또또PDF리더", MessageBoxButton.OK, MessageBoxImage.Information);

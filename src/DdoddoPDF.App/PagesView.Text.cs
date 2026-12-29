@@ -31,7 +31,7 @@ public sealed partial class PagesView
     private IReadOnlyList<SearchMatch> _matches = [];
     private SearchMatch? _currentMatch;
 
-    private enum Drag { None, Select, Pan, Region }
+    private enum Drag { None, Select, Pan, Region, Ink, Erase, TextBox }
     private Drag _drag;
     private Point _dragStart, _dragOffset;
     private bool _moved;
@@ -45,7 +45,7 @@ public sealed partial class PagesView
         _canvas.MouseLeftButtonDown += OnDown;
         _canvas.MouseDown += (_, e) =>
         {
-            if (e.ChangedButton != MouseButton.Middle || _drag == Drag.Region) return;
+            if (e.ChangedButton != MouseButton.Middle || _drag is Drag.Region or Drag.Ink or Drag.Erase or Drag.TextBox) return;
             StartDrag(Drag.Pan, e);
             e.Handled = true;
         };
@@ -57,6 +57,17 @@ public sealed partial class PagesView
             {
                 if (e.ChangedButton == MouseButton.Left) FinishRegionDrag(e.GetPosition(_canvas));
                 e.Handled = true;
+                return;
+            }
+            if (_drag is Drag.Ink or Drag.Erase or Drag.TextBox)
+            {
+                e.Handled = true;
+                if (e.ChangedButton != MouseButton.Left) return;
+                bool textBox = _drag == Drag.TextBox;
+                var from = _regionStart;
+                var to = e.GetPosition(_canvas);
+                EndDrag();                        // 획·지우개는 여기서 마무리한다
+                if (textBox) _ = ReplaceTextInAsync(from, to);
                 return;
             }
             bool click = !_moved && e.ChangedButton == MouseButton.Left;
@@ -176,6 +187,14 @@ public sealed partial class PagesView
             e.Handled = true;
             return;
         }
+        if (Tool != EditTool.None)
+        {
+            ClearSelection();
+            _pressLink = null;
+            OnToolDown(e);
+            e.Handled = true;
+            return;
+        }
         var hit = CharAt(e.GetPosition(_canvas), nearest: false);
         _pressLink = LinkAt(e.GetPosition(_canvas));
         ClearSelection();
@@ -195,7 +214,7 @@ public sealed partial class PagesView
         _dragStart = e.GetPosition(this);
         _dragOffset = new Point(HorizontalOffset, VerticalOffset);
         _canvas.CaptureMouse();
-        if (kind is Drag.Select or Drag.Region)
+        if (kind is Drag.Select or Drag.Region or Drag.TextBox)
         {
             _autoScroll ??= new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Input, (_, _) => AutoScroll(), Dispatcher);
             _autoScroll.Start();
@@ -207,19 +226,25 @@ public sealed partial class PagesView
         if (_drag == Drag.None) return;
         // 글자를 누르기만 했으면 아무것도 고르지 않는다.
         if (_drag == Drag.Select && !_moved) _anchor = null;
-        if (_drag == Drag.Region) HideRegionBox();
+        var ended = _drag;
+        if (ended is Drag.Region or Drag.TextBox) HideRegionBox();
         _drag = Drag.None;
         _autoScroll?.Stop();
         _canvas.ReleaseMouseCapture();
-        _canvas.Cursor = IsRegionCapturing ? Cursors.Cross : null;
+        _canvas.Cursor = IsRegionCapturing ? Cursors.Cross : ToolCursor();
+        if (ended == Drag.Ink) EndStroke();
+        else if (ended == Drag.Erase) EndErase();
     }
 
     private void OnMove(object sender, MouseEventArgs e)
     {
-        if (_drag == Drag.Region) { UpdateRegionBox(e.GetPosition(_canvas)); return; }
+        if (_drag is Drag.Region or Drag.TextBox) { UpdateRegionBox(e.GetPosition(_canvas)); return; }
+        if (_drag == Drag.Ink) { ContinueStroke(e.GetPosition(_canvas)); return; }
+        if (_drag == Drag.Erase) { EraseAt(e.GetPosition(_canvas)); return; }
         if (_drag == Drag.None)
         {
             if (IsRegionCapturing) { _canvas.Cursor = Cursors.Cross; return; }
+            if (Tool != EditTool.None) { _canvas.Cursor = ToolCursor(); return; }
             var pos = e.GetPosition(_canvas);
             _canvas.Cursor = LinkAt(pos) != null ? Cursors.Hand
                 : CharAt(pos, nearest: false) != null ? Cursors.IBeam : null;
@@ -242,13 +267,13 @@ public sealed partial class PagesView
     // 화면 위아래 끝을 넘겨 끌면 따라 스크롤한다.
     private void AutoScroll()
     {
-        if (_drag != Drag.Region && (_drag != Drag.Select || !_moved)) return;
+        if (_drag is not (Drag.Region or Drag.TextBox) && (_drag != Drag.Select || !_moved)) return;
         var p = Mouse.GetPosition(this);
         double over = p.Y < 0 ? p.Y : p.Y > ViewportHeight ? p.Y - ViewportHeight : 0;
         if (over == 0) return;
         ScrollToVerticalOffset(VerticalOffset + Math.Clamp(over, -80, 80));
         UpdateLayout();
-        if (_drag == Drag.Region) UpdateRegionBox(Mouse.GetPosition(_canvas));
+        if (_drag is Drag.Region or Drag.TextBox) UpdateRegionBox(Mouse.GetPosition(_canvas));
         else ExtendSelection(Mouse.GetPosition(_canvas));
     }
 
@@ -357,7 +382,15 @@ public sealed partial class PagesView
     private void DrawOverlay(int page, Slot s, bool requestSelection = true)
     {
         s.Overlay.Children.Clear();
+        // 아래부터: 문구 편집, 글자 형광펜, 손글씨, 찾기, 선택.
+        if (_textEdits.Any(t => t.Page == page) && _doc != null)
+        {
+            var (w, h) = _doc.PageSizes[page];
+            s.Overlay.Children.Add(new MarksElement(dc => MarkPainter.DrawTexts(dc, _textEdits.Where(t => t.Page == page), w, h)));
+        }
         DrawAnnotations(s.Overlay, page);
+        s.InkLayer = new MarksElement(dc => DrawInkLayer(dc, page));
+        s.Overlay.Children.Add(s.InkLayer);
         foreach (var m in _matches)
             if (m.PageIndex == page) Add(s.Overlay, m.Rects, ReferenceEquals(m, _currentMatch) ? CurrentMatchBrush : MatchBrush);
         if (_selectionRects.TryGetValue(page, out var sel)) Add(s.Overlay, sel, SelectionBrush);

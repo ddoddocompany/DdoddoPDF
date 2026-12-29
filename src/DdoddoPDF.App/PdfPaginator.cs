@@ -16,13 +16,16 @@ public sealed class PdfPaginator : DocumentPaginator
     private readonly int _first;
     private readonly int _count;
     private readonly Rect _area;
+    private readonly PageMarks _marks;
 
     /// <param name="first">처음 쪽(0부터)</param>
     /// <param name="count">인쇄할 쪽 수</param>
     /// <param name="paper">용지 크기(1/96 인치)</param>
     /// <param name="area">그중 프린터가 찍을 수 있는 영역</param>
-    public PdfPaginator(PdfDocument doc, int first, int count, Size paper, Rect area)
+    /// <param name="marks">함께 찍을 형광펜·손글씨·문구 편집</param>
+    public PdfPaginator(PdfDocument doc, int first, int count, Size paper, Rect area, PageMarks? marks = null)
     {
+        _marks = marks ?? PageMarks.Empty;
         _doc = doc;
         _first = first;
         _count = count;
@@ -56,7 +59,16 @@ public sealed class PdfPaginator : DocumentPaginator
         {
             var center = new Point(p.X + p.Width / 2, p.Y + p.Height / 2);
             if (p.Rotated) dc.PushTransform(new RotateTransform(90, center.X, center.Y));
-            dc.DrawImage(image, new Rect(center.X - drawW / 2, center.Y - drawH / 2, drawW, drawH));
+            var target = new Rect(center.X - drawW / 2, center.Y - drawH / 2, drawW, drawH);
+            dc.DrawImage(image, target);
+            if (MarkPainter.HasMarks(_marks, index))
+            {
+                dc.PushClip(new RectangleGeometry(target));
+                dc.PushTransform(new MatrixTransform(new Matrix(drawW / w, 0, 0, drawH / h, target.X, target.Y)));
+                MarkPainter.DrawPage(dc, _marks, index, w, h);
+                dc.Pop();
+                dc.Pop();
+            }
             if (p.Rotated) dc.Pop();
         }
         var paper = new Rect(PageSize);

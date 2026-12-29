@@ -48,6 +48,18 @@
             </StackPanel>
         </Border>
 
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="PDF 인쇄 받기" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <CheckBox x:Name="PrintWatchBox" Content="이 폴더에 인쇄한 PDF 를 자동으로 열기"/>
+                <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Right" Content="찾아보기" Margin="8,0,0,0" Click="BrowsePrintFolder_Click"/>
+                    <TextBox x:Name="PrintFolderBox" VerticalContentAlignment="Center"/>
+                </DockPanel>
+                <Button Style="{StaticResource TextLink}" Content="PDF로 인쇄 설정 안내" HorizontalAlignment="Left" Margin="0,8,0,0" Click="PrintGuide_Click"/>
+            </StackPanel>
+        </Border>
+
         <DockPanel Margin="0,4,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="취소" IsCancel="True" Padding="16,5" Margin="0,0,8,0"/>

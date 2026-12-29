@@ -20,7 +20,11 @@ internal sealed class DocTab
     public double Zoom = 1;
     public int Rotation;
     public IReadOnlyList<OutlineNode> Outline { get; set; } = [];
-    public List<PdfAnnotation> Annotations { get; set; } = [];
+    public PageMarks Marks { get; set; } = PageMarks.Empty;
+    public EditHistory<PageMarks> History { get; } = new();
+    /// <summary>Word 문서를 바꿔 연 탭이면 원래 Word 파일. 최근 파일·다시 열기에는 이 경로를 남긴다.</summary>
+    public string? SourcePath { get; init; }
+    public string RecordPath => SourcePath ?? Path;
     public IReadOnlyList<PdfBookmark> Bookmarks { get; set; } = [];
     public bool OutlineTabSelected;
     public bool FindOpen;
@@ -37,7 +41,8 @@ public partial class MainWindow
 
     // ---------- 열기 ----------
 
-    private async Task OpenFileAsync(string path, int startPage = -1)
+    /// <summary>파일을 새 탭으로 연다. source 는 path 가 Word 를 바꾼 PDF 일 때의 원래 파일.</summary>
+    private async Task OpenFileAsync(string path, int startPage = -1, string? source = null)
     {
         if (_printing != null)
         {
@@ -57,6 +62,7 @@ public partial class MainWindow
         }
 
         if (MarkdownFile.IsMarkdownPath(full)) { await OpenMarkdownAsync(full); return; }
+        if (WordToPdfConverter.IsWordPath(full)) { await OpenWordAsync(full, startPage); return; }
 
         PdfDocument doc;
         try { doc = await PdfDocument.OpenAsync(_queue, full); }
@@ -72,11 +78,11 @@ public partial class MainWindow
         existing = _tabs.FindByPath(full);
         if (existing != null) { doc.Dispose(); ActivateTab(existing); return; }
 
-        if (startPage < 0) startPage = RememberedPage(full);
+        if (startPage < 0) startPage = RememberedPage(source ?? full);
         var tab = new DocTab
         {
-            Doc = doc, Path = full, Page = Math.Clamp(startPage, 0, Math.Max(0, doc.PageCount - 1)),
-            Annotations = App.IsCapturing ? [] : LoadAnnotations(full).ToList(),
+            Doc = doc, Path = full, SourcePath = source, Page = Math.Clamp(startPage, 0, Math.Max(0, doc.PageCount - 1)),
+            Marks = App.IsCapturing ? PageMarks.Empty : LoadMarks(full),
             Bookmarks = App.IsCapturing ? [] : LoadBookmarks(full),
         };
         switch (App.Settings.DefaultZoom)
@@ -86,7 +92,7 @@ public partial class MainWindow
         }
         SaveActiveState();
         _tabs.Add(tab);
-        TryRecord(tab.Path, tab.Page + 1);
+        TryRecord(tab.RecordPath, tab.Page + 1);
         ShowTab(tab);
         _ = LoadOutlineAsync(tab);
     }
@@ -185,9 +191,11 @@ public partial class MainWindow
         RotateButton.IsEnabled = _doc != null;
         PageBox.IsEnabled = _doc != null;
         ViewButton.IsEnabled = _doc != null;
-        ToolsButton.IsEnabled = _doc != null;
+        EditButton.IsEnabled = _doc != null;
+        if (_doc == null) { Pages.Tool = EditTool.None; EditBar.Visibility = Visibility.Collapsed; }
         Pages.SetDocument(_doc);
-        Pages.SetAnnotations(tab is { IsMarkdown: false } ? tab.Annotations : []);
+        if (tab is { IsMarkdown: false }) Pages.SetMarks(tab.Marks, tab.History);
+        UpdateEditBar();
         Pages.SetRotation(tab?.Rotation ?? 0);
         if (tab != null && !md)
         {
@@ -242,7 +250,7 @@ public partial class MainWindow
         }
         bool wasActive = ReferenceEquals(tab, _tabs.Active);
         if (wasActive) SaveActiveState();
-        TryRecord(tab.Path, tab.Page + 1);
+        TryRecord(tab.RecordPath, tab.Page + 1);
         _tabs.Close(tab);
         if (wasActive) ShowTab(_tabs.Active);   // 화면에서 문서를 뗀 뒤에 해제한다.
         else RebuildTabStrip();
@@ -269,9 +277,9 @@ public partial class MainWindow
     {
         SaveActiveState();
         var active = _tabs.Active;
-        foreach (var t in _tabs.Items.Where(t => !ReferenceEquals(t, active))) TryRecord(t.Path, t.Page + 1);
-        if (active != null) TryRecord(active.Path, active.Page + 1);
-        App.TrySaveSettings(App.Settings with { LastOpenFiles = _tabs.Items.Select(t => t.Path).ToArray() });
+        foreach (var t in _tabs.Items.Where(t => !ReferenceEquals(t, active))) TryRecord(t.RecordPath, t.Page + 1);
+        if (active != null) TryRecord(active.RecordPath, active.Page + 1);
+        App.TrySaveSettings(App.Settings with { LastOpenFiles = _tabs.Items.Select(t => t.RecordPath).ToArray() });
         Thumbs.SetDocument(null);
         Pages.SetDocument(null);
         foreach (var t in _tabs.Items) t.Doc?.Dispose();

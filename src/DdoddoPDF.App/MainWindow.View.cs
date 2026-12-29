@@ -60,6 +60,7 @@ public partial class MainWindow
         var chrome = on ? Visibility.Collapsed : Visibility.Visible;
         TabBar.Visibility = chrome;
         ToolBarPanel.Visibility = chrome;
+        if (on) { Pages.Tool = EditTool.None; EditBar.Visibility = Visibility.Collapsed; }
         StatusBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         ShowPanel(_panelWanted);                   // 전체 화면이면 패널을 접고, 돌아오면 원래대로
         FocusContent();
@@ -137,6 +138,18 @@ public partial class MainWindow
         var (dw, dh) = PageRotation.DisplaySize(rot, w, h);
         double scale = Math.Min(Math.Min(availW / dw, availH / dh), MaxPixelSide / Math.Max(dw, dh));
         int pw = Math.Max(1, (int)Math.Round(dw * scale)), ph = Math.Max(1, (int)Math.Round(dh * scale));
+
+        // 덧붙인 것이 있는 쪽은 그것까지 합쳐 그린다. 덮어 고친 원래 문구가 발표에 드러나면 안 된다.
+        if (MarkPainter.HasMarks(Pages.Marks, page))
+        {
+            try
+            {
+                var composed = await Pages.RenderPageImageAsync(page, scale * 72);
+                if (version == _presentVersion && _presenting && composed != null) PresentImage.Source = composed;
+            }
+            catch (Exception ex) when (ex is PdfException or ObjectDisposedException or OutOfMemoryException) { }
+            return;
+        }
 
         PdfBitmap? bmp;
         try { bmp = await doc.RenderPageAsync(page, pw, ph, () => version == _presentVersion, rotation: rot); }

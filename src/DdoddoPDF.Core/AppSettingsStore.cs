@@ -29,6 +29,10 @@ public sealed record AppSettings
     public IReadOnlyList<string> LastOpenFiles { get; init; } = Array.Empty<string>();
     public double SidePanelWidth { get; init; } = 160.0;
     public AppThemeMode Theme { get; init; } = AppThemeMode.System;
+    /// <summary>PDF 인쇄 받기 폴더를 지켜보다가 새 PDF 를 연다.</summary>
+    public bool PrintWatchEnabled { get; init; } = false;
+    /// <summary>빈 문자열이면 내 문서의 DdoddoPDF_Print.</summary>
+    public string PrintWatchFolder { get; init; } = "";
 }
 
 /// <summary>Loads and atomically saves application preferences.</summary>
@@ -70,7 +74,9 @@ public sealed class AppSettingsStore
                 TwoPageShowCover = ReadBoolean(root, nameof(AppSettings.TwoPageShowCover), defaults.TwoPageShowCover),
                 LastOpenFiles = ReadFiles(root),
                 SidePanelWidth = NormalizeWidth(ReadDouble(root, nameof(AppSettings.SidePanelWidth), defaults.SidePanelWidth)),
-                Theme = ReadEnum(root, nameof(AppSettings.Theme), defaults.Theme)
+                Theme = ReadEnum(root, nameof(AppSettings.Theme), defaults.Theme),
+                PrintWatchEnabled = ReadBoolean(root, nameof(AppSettings.PrintWatchEnabled), defaults.PrintWatchEnabled),
+                PrintWatchFolder = ReadString(root, nameof(AppSettings.PrintWatchFolder), defaults.PrintWatchFolder)
             };
         }
         catch (JsonException)
@@ -113,6 +119,9 @@ public sealed class AppSettingsStore
         root.TryGetProperty(name, out var value) && (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
             ? value.GetBoolean()
             : fallback;
+
+    private static string ReadString(JsonElement root, string name, string fallback) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : fallback;
 
     private static double ReadDouble(JsonElement root, string name, double fallback) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var result) && double.IsFinite(result)

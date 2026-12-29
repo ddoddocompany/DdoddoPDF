@@ -47,11 +47,16 @@ public sealed record PdfAnnotation(string Id, int Page, HighlightColor Color, st
 /// </summary>
 public sealed class PdfAnnotationStore
 {
-    private const int FormatVersion = 1;
+    private const int FormatVersion = 2;   // 2: 손글씨(InkStrokes)·문구 편집(TextEdits). 1 파일도 그대로 읽는다
     private const int MaxAnnotations = 5000;
     private const int MaxRectsPerAnnotation = 2000;
     private const long MaxFileBytes = 20L * 1024 * 1024;
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    // 손글씨·문구 편집의 저장 상한. 다 채워도 파일이 MaxFileBytes 를 넘지 않아야 한다(넘으면 읽을 때 깨진 파일로 친다).
+    private const int MaxStrokes = 5000;
+    private const int MaxPointsPerStroke = 4000;
+    private const int MaxTotalPoints = 500_000;
+    private const int MaxTextEdits = 1000;
+    private static readonly JsonSerializerOptions JsonOptions = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly string _directory;
 
@@ -80,12 +85,16 @@ public sealed class PdfAnnotationStore
         public int Version { get; set; } = FormatVersion;
         public string? Source { get; set; }
         public List<PdfAnnotation>? Annotations { get; set; }
+        public List<InkStroke>? InkStrokes { get; set; }
+        public List<TextOverlayEdit>? TextEdits { get; set; }
     }
 
     // 읽을 때는 항목마다 따로 해석해서, 한 항목이 깨졌거나 모르는 색이어도 나머지는 살린다.
     private sealed class ReadModel
     {
         public List<JsonElement>? Annotations { get; set; }
+        public List<JsonElement>? InkStrokes { get; set; }
+        public List<JsonElement>? TextEdits { get; set; }
     }
 
     private sealed class ReadAnnotation
@@ -109,43 +118,124 @@ public sealed class PdfAnnotationStore
         catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException) { return null; }
     }
 
+    /// <summary>저장된 글자 형광펜만 읽는다.</summary>
+    public IReadOnlyList<PdfAnnotation> Load(string pdfPath) => LoadMarks(pdfPath).Annotations;
+
     /// <summary>
-    /// 저장된 주석을 읽는다. 파일이 없으면 빈 목록. JSON 이 깨졌으면 그 파일을 <c>.bad</c> 로 치워 두고 빈 목록을 돌려준다
+    /// 저장된 것을 모두 읽는다. 파일이 없으면 빈 것. JSON 이 깨졌으면 그 파일을 <c>.bad</c> 로 치워 두고 빈 것을 돌려준다
     /// (다음 저장 때 깨진 파일이 덮어써지지 않고 남는다). 읽은 값은 범위를 벗어나면 고치거나 버린다.
     /// </summary>
-    public IReadOnlyList<PdfAnnotation> Load(string pdfPath)
+    public PageMarks LoadMarks(string pdfPath)
     {
         string file = FilePathFor(pdfPath);
         try
         {
-            if (!File.Exists(file)) return [];
-            if (new FileInfo(file).Length > MaxFileBytes) { Quarantine(file); return []; }
+            if (!File.Exists(file)) return PageMarks.Empty;
+            if (new FileInfo(file).Length > MaxFileBytes) { Quarantine(file); return PageMarks.Empty; }
             var model = JsonSerializer.Deserialize<ReadModel>(File.ReadAllText(file, Encoding.UTF8), JsonOptions);
-            if (model == null) { Quarantine(file); return []; }
-            return Sanitize((model.Annotations ?? []).Select(ParseOne));
+            if (model == null) { Quarantine(file); return PageMarks.Empty; }
+            return new PageMarks(
+                Sanitize((model.Annotations ?? []).Select(ParseOne)),
+                SanitizeInk((model.InkStrokes ?? []).Select(Parse<InkStroke>)),
+                SanitizeTexts((model.TextEdits ?? []).Select(Parse<TextOverlayEdit>)));
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
         {
             Quarantine(file);
-            return [];
+            return PageMarks.Empty;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return [];
+            return PageMarks.Empty;
         }
     }
 
-    /// <summary>주석 목록을 저장한다. 비어 있으면 저장 파일을 지운다.</summary>
+    private static T? Parse<T>(JsonElement element) where T : class
+    {
+        try { return element.Deserialize<T>(JsonOptions); }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or FormatException) { return null; }
+    }
+
+    private static IReadOnlyList<InkStroke> SanitizeInk(IEnumerable<InkStroke?> source)
+    {
+        var result = new List<InkStroke>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        int total = 0;
+        foreach (var s in source)
+        {
+            if (s == null || s.Page < 0 || s.Points == null || !double.IsFinite(s.Width)) continue;
+            var points = s.Points.Where(p => double.IsFinite(p.X) && double.IsFinite(p.Y))
+                .Take(MaxPointsPerStroke)
+                .Select(p => new NormPoint(Math.Clamp(p.X, 0, 1), Math.Clamp(p.Y, 0, 1)))
+                .ToArray();
+            if (points.Length == 0 || total + points.Length > MaxTotalPoints) continue;
+            total += points.Length;
+            result.Add(new InkStroke(UniqueId(s.Id, ids), s.Page, Enum.IsDefined(s.Kind) ? s.Kind : InkKind.Pen,
+                MarkStyle.TryParseColor(s.Color, out _) ? s.Color : MarkStyle.Black,
+                Math.Clamp(s.Width, InkStroke.MinWidth, InkStroke.MaxWidth),
+                double.IsFinite(s.Opacity) ? Math.Clamp(s.Opacity, 0.05, 1) : 1, points));
+            if (result.Count >= MaxStrokes) break;
+        }
+        return result;
+    }
+
+    private static IReadOnlyList<TextOverlayEdit> SanitizeTexts(IEnumerable<TextOverlayEdit?> source)
+    {
+        var result = new List<TextOverlayEdit>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var t in source)
+        {
+            if (t == null || t.Page < 0 || !Enum.IsDefined(t.Kind) || !double.IsFinite(t.FontSize)) continue;
+            if (ClampRect(t.Box) is not { } box) continue;
+            string text = t.Text ?? "";
+            if (text.Length > TextOverlayEdit.MaxTextLength) text = text[..TextOverlayEdit.MaxTextLength];
+            if (t.Kind == TextEditKind.Add && string.IsNullOrWhiteSpace(text)) continue;
+            string? background = t.Kind != TextEditKind.Replace ? null
+                : MarkStyle.TryParseColor(t.Background, out _) ? t.Background : MarkStyle.White;
+            result.Add(new TextOverlayEdit(UniqueId(t.Id, ids), t.Page, t.Kind, box, text,
+                Math.Clamp(t.FontSize, TextOverlayEdit.MinFontSize, TextOverlayEdit.MaxFontSize),
+                MarkStyle.TryParseColor(t.Color, out _) ? t.Color : MarkStyle.Black, background));
+            if (result.Count >= MaxTextEdits) break;
+        }
+        return result;
+    }
+
+    private static string UniqueId(string? id, HashSet<string> ids)
+    {
+        string result = string.IsNullOrWhiteSpace(id) || id.Length > 64 || ids.Contains(id) ? Guid.NewGuid().ToString("N") : id;
+        ids.Add(result);
+        return result;
+    }
+
+    private static NormRect? ClampRect(NormRect r)
+    {
+        if (!double.IsFinite(r.X) || !double.IsFinite(r.Y) || !double.IsFinite(r.Width) || !double.IsFinite(r.Height)) return null;
+        double x = Math.Clamp(r.X, 0, 1), y = Math.Clamp(r.Y, 0, 1);
+        double w = Math.Min(r.Width, 1 - x), h = Math.Min(r.Height, 1 - y);
+        return w <= 0 || h <= 0 ? null : new NormRect(x, y, w, h);
+    }
+
+    /// <summary>글자 형광펜만 바꿔 저장한다. 손글씨와 문구 편집은 그대로 둔다.</summary>
     public void Save(string pdfPath, IReadOnlyList<PdfAnnotation> annotations)
+        => SaveMarks(pdfPath, LoadMarks(pdfPath) with { Annotations = annotations });
+
+    /// <summary>모두 저장한다. 남길 것이 없으면 저장 파일을 지운다.</summary>
+    public void SaveMarks(string pdfPath, PageMarks marks)
     {
         string file = FilePathFor(pdfPath);
-        if (annotations.Count == 0)
+        if (marks.IsEmpty)
         {
             if (File.Exists(file)) File.Delete(file);
             return;
         }
         Directory.CreateDirectory(_directory);
-        var model = new FileModel { Source = Path.GetFileName(pdfPath), Annotations = Sanitize(annotations).ToList() };
+        var model = new FileModel
+        {
+            Source = Path.GetFileName(pdfPath),
+            Annotations = Sanitize(marks.Annotations).ToList(),
+            InkStrokes = SanitizeInk(marks.Ink).ToList(),
+            TextEdits = SanitizeTexts(marks.Texts).ToList(),
+        };
         string temp = file + ".tmp";
         try
         {
@@ -181,13 +271,7 @@ public sealed class PdfAnnotationStore
             if (a == null || a.Page < 0 || a.Rects == null) continue;
             var rects = new List<NormRect>();
             foreach (var r in a.Rects.Take(MaxRectsPerAnnotation))
-            {
-                if (!double.IsFinite(r.X) || !double.IsFinite(r.Y) || !double.IsFinite(r.Width) || !double.IsFinite(r.Height)) continue;
-                double x = Math.Clamp(r.X, 0, 1), y = Math.Clamp(r.Y, 0, 1);
-                double w = Math.Min(r.Width, 1 - x), h = Math.Min(r.Height, 1 - y);
-                if (w <= 0 || h <= 0) continue;
-                rects.Add(new NormRect(x, y, w, h));
-            }
+                if (ClampRect(r) is { } clamped) rects.Add(clamped);
             if (rects.Count == 0) continue;
             string id = string.IsNullOrWhiteSpace(a.Id) || !ids.Add(a.Id) ? Guid.NewGuid().ToString("N") : a.Id;
             ids.Add(id);

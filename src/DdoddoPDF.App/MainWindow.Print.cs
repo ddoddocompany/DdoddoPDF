@@ -46,7 +46,7 @@ public partial class MainWindow
             var a = caps.PageImageableArea;
             var area = a == null ? new Rect(paper) : new Rect(a.OriginWidth, a.OriginHeight, a.ExtentWidth, a.ExtentHeight);
 
-            var paginator = new PdfPaginator(doc, first, last - first + 1, paper, area);
+            var paginator = new PdfPaginator(doc, first, last - first + 1, paper, area, Pages.Marks);
             var writer = PrintQueue.CreateXpsDocumentWriter(dlg.PrintQueue);
             int total = paginator.PageCount, done = 0;
             writer.WritingProgressChanged += (_, _) => PrintStatus.Text = $"인쇄 준비 중 {Math.Min(++done, total)} / {total}";

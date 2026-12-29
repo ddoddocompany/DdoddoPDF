@@ -10,7 +10,7 @@ namespace DdoddoPDF.App;
 
 /// <summary>
 /// 영역 캡처(네모를 끌어 고르기)와 쪽 그림 만들기. 화면 그림을 늘려 쓰지 않고 PDFium 으로 다시 그려 선명하게 만든다.
-/// 화면에 보이는 형광펜은 함께 담고, 찾기·글자 선택 표시는 담지 않는다.
+/// 화면에 보이는 형광펜·손글씨·문구 편집은 함께 담고, 찾기·글자 선택 표시는 담지 않는다.
 /// </summary>
 public sealed partial class PagesView
 {
@@ -144,7 +144,7 @@ public sealed partial class PagesView
     private async Task<BitmapSource?> ComposeAsync(PdfDocument doc, List<Part> parts, Rect bounds, double scale, double dpi)
     {
         int rotation = _rotation;
-        var annotations = _annotations.ToArray();
+        var marks = Marks;
         int outW = Math.Max(1, (int)Math.Floor(bounds.Width * scale + 1e-6));
         int outH = Math.Max(1, (int)Math.Floor(bounds.Height * scale + 1e-6));
         var visual = new DrawingVisual();
@@ -181,17 +181,15 @@ public sealed partial class PagesView
                 var (ptW, ptH) = doc.PageSizes[page];
                 var (dispW, dispH) = PageRotation.DisplaySize(rotation, ptW, ptH);
                 double kx = full.Width / dispW, ky = full.Height / dispH;
+                // 덧붙인 것은 회전 전 쪽 좌표(포인트)로 그리고, 회전·배율·자른 자리는 변환으로 맞춘다.
+                var (ox, oy) = PageRotation.ToDisplay(rotation, ptW, ptH, 0, 0);
+                var (ax, ay) = PageRotation.ToDisplay(rotation, ptW, ptH, 1, 0);
+                var (bx, by) = PageRotation.ToDisplay(rotation, ptW, ptH, 0, 1);
                 dc.PushClip(new RectangleGeometry(dest));
-                foreach (var a in annotations.Where(a => a.Page == page))
-                    foreach (var n in a.Rects)
-                    {
-                        var t = n.ToPoints(ptW, ptH);
-                        var (x1, y1) = PageRotation.ToDisplay(rotation, ptW, ptH, t.X, t.Y);
-                        var (x2, y2) = PageRotation.ToDisplay(rotation, ptW, ptH, t.Right, t.Bottom);
-                        var r = new Rect(new Point(x1 * kx, y1 * ky), new Point(x2 * kx, y2 * ky));
-                        r.Offset(dest.X - crop.X, dest.Y - crop.Y);
-                        dc.DrawRectangle(BrushOf(a.Color), null, r);
-                    }
+                dc.PushTransform(new MatrixTransform(new Matrix((ax - ox) * kx, (ay - oy) * ky, (bx - ox) * kx, (by - oy) * ky,
+                    ox * kx + dest.X - crop.X, oy * ky + dest.Y - crop.Y)));
+                MarkPainter.DrawPage(dc, marks, page, ptW, ptH);
+                dc.Pop();
                 dc.Pop();
             }
         }

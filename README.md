@@ -34,6 +34,17 @@
 - **인쇄.** 전체, 현재 쪽, 쪽 범위를 골라 인쇄해요.
 - **전체 화면과 발표 모드.** 발표 모드에서는 한 쪽씩 화면에 꽉 차게 보여 줘요.
 
+### 펜과 편집 (v0.4.0)
+
+- **손글씨.** `펜·편집` 버튼이나 `Ctrl+E`를 누르고 마우스·펜·터치로 써요. 펜, 형광펜, 지우개, 색 5가지, 굵기 1-16px, 실행 취소(`Ctrl+Z`)와 다시 실행(`Ctrl+Y`)이 있어요.
+- **문구 고치기와 글 넣기.** 고칠 글자를 끌어서 고르면 그 자리를 덮고 새 글을 써요. 빈 곳에는 글을 더할 수 있어요. 원래 글자는 보이지 않게 덮을 뿐 파일 안에 남으니, 개인 정보를 지우는 용도로는 쓰지 마세요.
+- **편집 포함 PDF 저장.** `Ctrl+S`로 편집 내용을 넣은 PDF를 만들어요. 다른 이름으로 저장하는 것이 기본이고, 원본을 덮어쓸 때는 한 번 더 물어요. 암호나 편집 제한이 걸린 PDF는 저장할 수 없어요.
+
+### Word 문서와 인쇄 받기 (v0.4.0)
+
+- **Word 문서 열기.** `.docx`, `.doc`, `.rtf`를 PDF로 바꿔 열어요. 컴퓨터에 Microsoft Word나 LibreOffice가 있어야 해요. 원본 Word 파일은 고치지 않아요.
+- **인쇄해서 받기.** 설정에서 `PDF 인쇄 받기`를 켜고, 다른 프로그램에서 `Microsoft Print to PDF`로 인쇄해 정해 둔 폴더(처음 값은 `문서\DdoddoPDF_Print`)에 저장하면 새 탭으로 열려요. 또또PDF리더가 켜져 있을 때만 동작해요.
+
 ### 마크다운 보기
 
 - **문서 모양 그대로.** 제목, 문단, **굵게**, *기울임*, ~~취소선~~, `코드`, 목록(번호 있는 것, 없는 것, 할 일 목록), 인용, 가로선, 코드 블록, 표를 보여 줘요.
@@ -77,6 +88,9 @@
 | `Ctrl+F` | 찾기 (`F3` 다음, `Shift+F3` 이전, `Esc` 닫기) |
 | `Ctrl+C` | 고른 글자 복사 |
 | `Ctrl+H` | 고른 글자에 형광펜 칠하기(PDF) |
+| `Ctrl+E` | 펜·편집 도구 열고 닫기(PDF) |
+| `Ctrl+Z` / `Ctrl+Y` | 실행 취소 / 다시 실행(PDF 편집) |
+| `Ctrl+S` | 편집 포함 PDF 저장 |
 | `Ctrl+휠`, `Ctrl++`, `Ctrl+-` | 확대 / 축소 |
 | `Ctrl+0` | 너비 맞춤(PDF), 100%(마크다운) |
 | `PageUp` / `PageDown`, `Home` / `End` | 쪽 이동(PDF), 위아래 이동(마크다운) |
@@ -91,7 +105,8 @@
 
 - 마크다운은 보기 전용이고 인쇄는 아직 지원하지 않아요.
 - 마크다운 안의 HTML 태그는 화면에 나타나지 않고, `<br>`와 `<img>`만 읽어요.
-- PDF 파일은 읽기만 하고 고치거나 저장하지 않아요. 형광펜과 메모는 PDF 안이 아니라 내 컴퓨터(`%LOCALAPPDATA%\DdoddoPDF\annotations`)에 따로 저장돼요. 그래서 다른 프로그램에서 같은 PDF를 열면 보이지 않고, 파일 위치를 옮기면 다시 불러오지 못해요.
+- PDF 파일은 `편집 포함 PDF 저장`을 할 때만 새로 써요. 형광펜, 메모, 손글씨, 문구 편집은 저장하기 전까지 내 컴퓨터(`%LOCALAPPDATA%\DdoddoPDF\annotations`)에 따로 있어요. 그래서 다른 프로그램에서 같은 PDF를 열면 보이지 않고, 파일 위치를 옮기면 다시 불러오지 못해요.
+- 원본을 덮어쓰면 손글씨와 문구 편집만 파일에 들어가고, 형광펜과 메모는 계속 고칠 수 있게 따로 남아요. 다른 이름으로 저장하면 형광펜까지 파일에 넣어요. 메모 글은 파일에 넣지 않아요.
 - 마크다운에서 일치하는 곳이 아주 많으면(2,000곳 넘음) 앞쪽 2,000곳만 노랗게 칠하고, 찾은 개수는 전체로 보여 줘요.
 
 ## 설치
@@ -148,6 +163,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test -Package
 
 - 또또PDF리더 코드: MIT ([LICENSE.txt](LICENSE.txt))
 - PDF 그리기: [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD 3-Clause 등)
+- 편집 내용 저장: [PDFsharp](https://github.com/empira/PDFsharp) 6.2.4 (MIT)
 - 제3자 고지 전문은 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)에 있고, 배포 파일에도 들어 있어요.
 
 ## English
@@ -155,7 +171,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test -Package
 DdoddoPDF is a free, lightweight PDF viewer for Windows 10/11 (64-bit) that also opens Markdown files (`.md`, `.markdown`) in the same window. No ads, no account, no sign-in. The interface is in Korean.
 
 - PDF: continuous scrolling, zoom, fit width or page, rotation, thumbnails and outline, text search and copy, password-protected files, printing, full screen and presentation mode.
-- New in v0.2.0: highlight PDF text in yellow, green or pink and attach short notes. The original PDF is never modified; highlights are stored separately on your PC (`%LOCALAPPDATA%\DdoddoPDF\annotations`).
+- New in v0.2.0: highlight PDF text in yellow, green or pink and attach short notes. Highlighting does not modify the original PDF; highlights are stored separately on your PC (`%LOCALAPPDATA%\DdoddoPDF\annotations`).
+- New in v0.4.0: pen, highlighter and eraser, cover-and-retype text edits, saving a PDF with those edits, opening Word documents (needs Microsoft Word or LibreOffice), and auto-opening PDFs printed into a watched folder. A file is rewritten only when you save edits. Covering text is not redaction: the original text stays in the file.
 - New in v0.2.0: Markdown search highlights every match, and relative `.md` links open in a new tab.
 - Markdown is view-only and cannot be printed yet.
 - New in v0.2.1: larger text and controls, a wider outline panel that wraps long titles, and readable dark mode.

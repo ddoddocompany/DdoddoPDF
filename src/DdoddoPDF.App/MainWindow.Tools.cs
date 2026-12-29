@@ -54,12 +54,20 @@ public partial class MainWindow
     internal ContextMenu BuildToolsMenu()
     {
         var menu = new ContextMenu();
-        menu.Items.Add(MenuAction("문서 정보…", "Ctrl+D", async () => await ShowDocumentInfoAsync()));
+        bool pdf = _doc != null;
+        MenuItem ForPdf(MenuItem item) { item.IsEnabled = pdf; return item; }
+
+        menu.Items.Add(ForPdf(MenuAction("펜·편집 도구", "Ctrl+E", ToggleEditBar)));
+        menu.Items.Add(ForPdf(MenuAction("편집 포함 PDF 저장…", "Ctrl+S", async () => await SaveEditedPdfAsync())));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuAction("이 쪽을 그림으로 저장…", "Ctrl+Shift+S", async () => await SavePageImageAsync()));
-        menu.Items.Add(MenuAction("영역을 골라 복사", "Ctrl+Shift+C", ToggleRegionCapture));
+        menu.Items.Add(ForPdf(MenuAction("문서 정보…", "Ctrl+D", async () => await ShowDocumentInfoAsync())));
+        menu.Items.Add(ForPdf(MenuAction("이 쪽을 그림으로 저장…", "Ctrl+Shift+S", async () => await SavePageImageAsync())));
+        menu.Items.Add(ForPdf(MenuAction("영역을 골라 복사", "Ctrl+Shift+C", ToggleRegionCapture)));
+        menu.Items.Add(ForPdf(MenuAction(IsBookmarked(Pages.CurrentPage) ? "이 쪽 책갈피 빼기" : "이 쪽에 책갈피 꽂기", "Ctrl+B", ToggleBookmark)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuAction(IsBookmarked(Pages.CurrentPage) ? "이 쪽 책갈피 빼기" : "이 쪽에 책갈피 꽂기", "Ctrl+B", ToggleBookmark));
+        menu.Items.Add(MenuAction("Word 문서를 PDF로 열기…", "", async () => await PickAndOpenAsync(wordOnly: true)));
+        menu.Items.Add(CheckItem("PDF 인쇄 받기 (자동 열기)", App.Settings.PrintWatchEnabled, TogglePrintWatch));
+        menu.Items.Add(MenuAction("PDF로 인쇄 설정 안내…", "", ShowPrintGuide));
         return menu;
     }
 

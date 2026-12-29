@@ -53,7 +53,8 @@
                 <Button x:Name="RotateButton" Content="회전" ToolTip="오른쪽으로 90° 회전 (Ctrl+R), 왼쪽으로 (Ctrl+Shift+R)" Click="Rotate_Click" IsEnabled="False"/>
                 <Button x:Name="ViewButton" Content="보기 ▾" ToolTip="한 쪽씩 / 두 쪽 나란히" Click="ViewMenu_Click" IsEnabled="False"/>
                 <Rectangle Style="{StaticResource ToolSep}"/>
-                <Button x:Name="ToolsButton" Content="도구 ▾" ToolTip="문서 정보 (Ctrl+D), 그림으로 저장 (Ctrl+Shift+S), 영역 복사 (Ctrl+Shift+C), 책갈피 (Ctrl+B)" Click="ToolsMenu_Click" IsEnabled="False"/>
+                <Button x:Name="EditButton" Content="펜·편집" ToolTip="손글씨·문구 고치기·글 넣기 (Ctrl+E)" Click="Edit_Click" IsEnabled="False"/>
+                <Button x:Name="ToolsButton" Content="도구 ▾" ToolTip="편집 저장 (Ctrl+S), 문서 정보 (Ctrl+D), Word 열기, PDF 인쇄 받기 등" Click="ToolsMenu_Click"/>
                 <Button x:Name="FindButton" Content="찾기" ToolTip="찾기 (Ctrl+F)" Click="Find_Click"/>
                 <Button Content="도움말" ToolTip="단축키 안내 (F1)" Click="Help_Click"/>
                 <StackPanel x:Name="PrintProgressPanel" Orientation="Horizontal" Visibility="Collapsed">
@@ -62,6 +63,34 @@
                 </StackPanel>
             </WrapPanel>
             </DockPanel>
+        </Border>
+        <!-- 펜·편집 도구 막대. 좁으면 다음 줄로 넘어간다 -->
+        <Border x:Name="EditBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Panel}"
+                BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,4">
+            <Border.Resources>
+                <Style TargetType="Button" BasedOn="{StaticResource ToolButton}"/>
+            </Border.Resources>
+            <WrapPanel>
+                <StackPanel x:Name="ToolStrip" Orientation="Horizontal">
+                    <ToggleButton Style="{StaticResource EditToggle}" Content="펜" Tag="{x:Static local:EditTool.Pen}" ToolTip="손글씨 펜" Click="Tool_Click"/>
+                    <ToggleButton Style="{StaticResource EditToggle}" Content="형광펜" Tag="{x:Static local:EditTool.Highlighter}" ToolTip="자유롭게 긋는 형광펜" Click="Tool_Click"/>
+                    <ToggleButton Style="{StaticResource EditToggle}" Content="지우개" Tag="{x:Static local:EditTool.Eraser}" ToolTip="닿은 획을 지워요" Click="Tool_Click"/>
+                    <ToggleButton Style="{StaticResource EditToggle}" Content="문구 고치기" Tag="{x:Static local:EditTool.ReplaceText}" ToolTip="고칠 글을 네모로 끌어 고르면 덮고 새 글을 넣어요" Click="Tool_Click"/>
+                    <ToggleButton Style="{StaticResource EditToggle}" Content="글 넣기" Tag="{x:Static local:EditTool.AddText}" ToolTip="누른 자리에 글을 넣어요" Click="Tool_Click"/>
+                </StackPanel>
+                <StackPanel x:Name="ColorStrip" Orientation="Horizontal" Margin="10,0,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="10,0,0,0">
+                    <Slider x:Name="WidthSlider" Width="96" Minimum="1" Maximum="16" SmallChange="1" LargeChange="2" IsSnapToTickEnabled="True"
+                            TickFrequency="1" VerticalAlignment="Center" ToolTip="굵기" ValueChanged="Width_Changed"/>
+                    <TextBlock x:Name="WidthText" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="10,0,0,0">
+                    <Button x:Name="UndoButton" Content="실행 취소" ToolTip="Ctrl+Z" Click="Undo_Click"/>
+                    <Button x:Name="RedoButton" Content="다시 실행" ToolTip="Ctrl+Y" Click="Redo_Click"/>
+                    <Button Content="PDF 저장" ToolTip="편집 포함 PDF 저장 (Ctrl+S)" Click="SaveEdited_Click"/>
+                    <Button Content="×" ToolTip="편집 도구 닫기" Click="EditClose_Click"/>
+                </StackPanel>
+            </WrapPanel>
         </Border>
         <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}"
                 BorderThickness="0,1,0,0" Padding="12,6" Visibility="Collapsed">
@@ -249,6 +278,14 @@
             </Grid>
         </Grid>
     </DockPanel>
+        <!-- Word 변환·PDF 저장처럼 잠깐 걸리는 일의 안내 -->
+        <Border x:Name="BusyBar" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Padding="20,14"
+                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="10">
+            <StackPanel>
+                <TextBlock x:Name="BusyText" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center"/>
+                <ProgressBar IsIndeterminate="True" Height="4" Margin="0,10,0,0" Foreground="{DynamicResource Accent}" Background="{DynamicResource Line}" BorderThickness="0"/>
+            </StackPanel>
+        </Border>
         <Grid x:Name="PresentView" Background="Black" Visibility="Collapsed" Cursor="None"
               MouseLeftButtonDown="Present_LeftDown" MouseRightButtonDown="Present_RightDown" SizeChanged="Present_SizeChanged">
             <Image x:Name="PresentImage" Stretch="Uniform"/>

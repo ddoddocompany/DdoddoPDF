@@ -41,7 +41,8 @@ public sealed partial class PagesView : ScrollViewer
     {
         public required Border Frame;
         public required Image Image;
-        public required Canvas Overlay;        // 찾기·선택 강조(포인트 좌표)
+        public required Canvas Overlay;        // 편집·강조(포인트 좌표)
+        public MarksElement? InkLayer;          // 손글씨(그리는 중인 획 포함)
         public double RenderedScale;           // 지금 비트맵을 그린 배율(픽셀/포인트)
         public double RequestedScale;
         public volatile bool Wanted = true;     // 렌더 스레드에서 읽는다
@@ -196,6 +197,8 @@ public sealed partial class PagesView : ScrollViewer
     public void SetDocument(PdfDocument? doc)
     {
         CancelRegionCapture();
+        CancelStroke();                          // 그리던 획이 새 문서에 붙지 않게
+        _beforeErase = null;
         _doc = doc;
         _cache.Clear();
         PixelBufferPool.Clear();
@@ -206,6 +209,9 @@ public sealed partial class PagesView : ScrollViewer
         _currentPage = -1;
         _gotoPage = -1;
         _annotations = [];
+        _ink = [];
+        _textEdits = [];
+        _history = new EditHistory<PageMarks>();
         HideMemoTip();
         ResetText();
         ScrollToVerticalOffset(0);
@@ -453,6 +459,7 @@ public sealed partial class PagesView : ScrollViewer
             added = true;
         }
         if (added) { RequestRenders(); LoadVisibleText(); LoadVisibleLinks(); }
+        else if (_trimmed) RefreshVisible();     // 창을 내릴 때 놓은 앞뒤 쪽 그림
 
         if (_gotoPage >= 0 && Math.Abs(VerticalOffset - _gotoOffset) > 1) _gotoPage = -1;
         int cur = _gotoPage >= 0 ? _gotoPage : _layout.FirstPage(RowAt(VerticalOffset + ViewportHeight / 3));

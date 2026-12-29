@@ -2,7 +2,15 @@ using DdoddoPDF.Core;
 
 namespace DdoddoPDF.Tests;
 
+/// <summary>픽셀 버퍼 풀은 프로세스에 하나라, 모아 둔 양을 검사하는 시험은 다른 시험과 함께 돌리지 않는다.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class PixelBufferPoolCollection
+{
+    public const string Name = "PixelBufferPool";
+}
+
 /// <summary>v0.2.2: 그림 캐시(바이트 예산 LRU), 픽셀 버퍼 재사용, 전체 찾기의 낮은 우선순위.</summary>
+[Collection(PixelBufferPoolCollection.Name)]
 public sealed class Release022Tests
 {
     // ---------- ByteBudgetLruCache ----------

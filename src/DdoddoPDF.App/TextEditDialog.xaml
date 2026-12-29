@@ -1,0 +1,32 @@
+<Window x:Class="DdoddoPDF.App.TextEditDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="460" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource DdoddoWindow}">
+    <StackPanel Margin="20,16">
+        <TextBox x:Name="InputBox" AcceptsReturn="True" MinHeight="96" MaxHeight="220" MaxLength="2000"
+                 TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 VerticalContentAlignment="Top"/>
+        <TextBlock Text="Enter 로 줄 바꿈, Ctrl+Enter 로 확인" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,4,0,0"/>
+
+        <DockPanel Margin="0,12,0,0">
+            <TextBlock Text="글자 크기 (pt)" Width="96" VerticalAlignment="Center"/>
+            <ComboBox x:Name="SizeBox" IsEditable="True" Width="90" HorizontalAlignment="Left" VerticalContentAlignment="Center"/>
+        </DockPanel>
+        <DockPanel Margin="0,8,0,0">
+            <TextBlock Text="글자 색" Width="96" VerticalAlignment="Center"/>
+            <WrapPanel x:Name="ColorPanel"/>
+        </DockPanel>
+        <DockPanel x:Name="BackgroundRow" Margin="0,8,0,0">
+            <TextBlock Text="덮는 색" Width="96" VerticalAlignment="Center"/>
+            <WrapPanel x:Name="BackgroundPanel"/>
+        </DockPanel>
+        <TextBlock x:Name="NoteText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,10,0,0"
+                   Text="원래 글자는 보이지 않게 덮을 뿐 파일 안에 남아 있어요. 개인 정보를 지우는 용도로는 쓰지 마세요."/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="취소" IsCancel="True" Padding="16,5" Margin="0,0,8,0"/>
+            <Button Content="확인" Style="{StaticResource PrimaryButton}" Padding="16,5" Click="Ok_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

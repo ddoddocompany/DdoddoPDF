@@ -175,6 +175,25 @@ public sealed class ThumbnailList : ListBox
         finally { item.Loading = false; }
     }
 
+    /// <summary>그림을 들고 있는 쪽 수(시험·점검용).</summary>
+    internal int CachedCount => _cached.Count;
+
+    /// <summary>화면에 없는 쪽의 미리보기 그림을 놓는다. 다시 보면 그린다.</summary>
+    public void TrimMemory()
+    {
+        for (var node = _cached.First; node != null;)
+        {
+            var next = node.Next;
+            if (!node.Value.Wanted)
+            {
+                node.Value.Source = null;
+                node.Value.CacheNode = null;
+                _cached.Remove(node);
+            }
+            node = next;
+        }
+    }
+
     private void Touch(Item item)
     {
         if (item.CacheNode is not { List: not null } node || !ReferenceEquals(node.List, _cached) || ReferenceEquals(_cached.Last, node)) return;

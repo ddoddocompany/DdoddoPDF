@@ -251,10 +251,4 @@ public sealed class Release030CoreTests : IDisposable
         Assert.False(File.Exists(file));
     }
 
-    [Fact]
-    public void Version_Is030()
-        => Assert.Contains("<Version>0.3.0</Version>", File.ReadAllText(Path.Combine(RepositoryRoot(), "Directory.Build.props")));
-
-    private static string RepositoryRoot([CallerFilePath] string here = "")
-        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 }

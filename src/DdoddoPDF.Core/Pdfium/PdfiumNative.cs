@@ -57,6 +57,10 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Lib)] public static partial CULong FPDF_GetMetaText(nint doc, byte* tag, void* buffer, CULong bufferBytes);
     [LibraryImport(Lib)] public static partial int FPDF_GetFileVersion(nint doc, int* fileVersion);
 
+    // 편집 저장. 화면 좌표를 PDF 좌표로, 암호화 여부(-1 이면 없음).
+    [LibraryImport(Lib)] public static partial int FPDF_DeviceToPage(nint page, int startX, int startY, int sizeX, int sizeY, int rotate, int deviceX, int deviceY, double* pageX, double* pageY);
+    [LibraryImport(Lib)] public static partial int FPDF_GetSecurityHandlerRevision(nint doc);
+
     // 글자
     [LibraryImport(Lib)] public static partial nint FPDFText_LoadPage(nint page);
     [LibraryImport(Lib)] public static partial void FPDFText_ClosePage(nint textPage);

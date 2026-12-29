@@ -36,7 +36,9 @@ public partial class MainWindow : Window
         Pages.LinkActivated += OnLinkActivated;
         InitAnnotations();
         InitTools();
-        Closed +=(_, _) => { ShutdownTabs(); _queue.Dispose(); };
+        InitEdit();
+        InitMemoryTrim();
+        Closed +=(_, _) => { _printWatcher?.Dispose(); ShutdownTabs(); _queue.Dispose(); };
         Loaded += async (_, _) =>
         {
             if (App.CaptureOutputPath is { } capture)
@@ -49,6 +51,7 @@ public partial class MainWindow : Window
             if (args.Length > 1) await OpenFileAsync(args[1]);
             else if (App.Settings.ReopenLastDocuments)
                 foreach (var path in App.Settings.LastOpenFiles.Where(File.Exists)) await OpenFileAsync(path);
+            ApplyPrintWatch();
         };
     }
 
@@ -62,11 +65,11 @@ public partial class MainWindow : Window
             await OpenFileAsync(files[0]);
     }
 
-    private async Task PickAndOpenAsync()
+    private async Task PickAndOpenAsync(bool wordOnly = false)
     {
         var dlg = new OpenFileDialog
         {
-            Filter = "PDF·마크다운 문서 (*.pdf;*.md;*.markdown)|*.pdf;*.md;*.markdown|PDF 문서 (*.pdf)|*.pdf|마크다운 문서 (*.md;*.markdown)|*.md;*.markdown|모든 파일 (*.*)|*.*",
+            Filter = wordOnly ? "Word 문서 (*.docx;*.doc;*.rtf)|*.docx;*.doc;*.rtf" : "문서 (*.pdf;*.md;*.markdown;*.docx;*.doc;*.rtf)|*.pdf;*.md;*.markdown;*.docx;*.doc;*.rtf|PDF 문서 (*.pdf)|*.pdf|마크다운 문서 (*.md;*.markdown)|*.md;*.markdown|Word 문서 (*.docx;*.doc;*.rtf)|*.docx;*.doc;*.rtf|모든 파일 (*.*)|*.*",
         };
         if (dlg.ShowDialog(this) == true) await OpenFileAsync(dlg.FileName);
     }
@@ -110,9 +113,11 @@ public partial class MainWindow : Window
     {
         bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
         bool md = MdActive;
+        if (_savingEdits) { e.Handled = true; return; }
         if (_presenting) { HandlePresentKey(e); return; }
         // 영역 캡처 중의 Esc 는 찾기 닫기·전체 화면 끝내기보다 먼저 캡처를 취소한다.
         if (e.Key == Key.Escape && Pages.IsRegionCapturing) { e.Handled = true; Pages.CancelRegionCapture(); return; }
+        if (HandleEditKeys(e)) return;
         if (HandleTextKeys(e)) return;
         if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; ToggleFullScreen(); }
         else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; StartPresentation(); }
@@ -158,6 +163,7 @@ public partial class MainWindow : Window
     {
         if (new SettingsWindow { Owner = this }.ShowDialog() != true) return;
         ApplyViewSettings();
+        ApplyPrintWatch();
         UpdatePageUi();
         UpdateZoomUi();
     }
