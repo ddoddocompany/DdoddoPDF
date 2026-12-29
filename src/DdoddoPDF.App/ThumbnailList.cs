@@ -28,11 +28,21 @@ public sealed class ThumbnailList : ListBox
         }
         public volatile bool Wanted;             // 렌더 스레드에서 읽는다
         public bool Loading;
+        public LinkedListNode<Item>? CacheNode;  // 캐시 목록에서의 자리(없으면 null)
         public event PropertyChangedEventHandler? PropertyChanged;
     }
 
+    private static readonly Brush FrameBorderBrush = CreateFrozenBrush(Color.FromRgb(0xC8, 0xC8, 0xC8));
+
+    private static Brush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
     private PdfDocument? _doc;
-    private readonly LinkedList<Item> _cached = new();
+    private readonly LinkedList<Item> _cached = new();     // 앞쪽이 가장 오래 안 본 것
     private bool _syncing;
 
     public event Action<int>? PageChosen;
@@ -67,7 +77,7 @@ public sealed class ThumbnailList : ListBox
 
         var frame = new FrameworkElementFactory(typeof(Border));
         frame.SetValue(Border.BackgroundProperty, Brushes.White);
-        frame.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)));
+        frame.SetValue(Border.BorderBrushProperty, FrameBorderBrush);
         frame.SetValue(Border.BorderThicknessProperty, new Thickness(0.5));
         frame.SetBinding(WidthProperty, new Binding(nameof(Item.Width)));
         frame.SetBinding(HeightProperty, new Binding(nameof(Item.Height)));
@@ -108,6 +118,7 @@ public sealed class ThumbnailList : ListBox
         foreach (var i in (ItemsSource as IEnumerable<Item>) ?? []) i.Wanted = false;
         _doc = doc;
         _cached.Clear();
+        foreach (var i in (ItemsSource as IEnumerable<Item>) ?? []) i.CacheNode = null;
         ItemsSource = doc == null ? null : doc.PageSizes.Select((s, i) => new Item
         {
             Index = i,
@@ -132,7 +143,12 @@ public sealed class ThumbnailList : ListBox
         var doc = _doc;
         if (item == null || doc == null) return;
         item.Wanted = true;
-        if (item.Source != null || item.Loading) return;
+        if (item.Source != null)
+        {
+            Touch(item);                         // 다시 본 쪽은 가장 최근으로 올려 먼저 버려지지 않게 한다
+            return;
+        }
+        if (item.Loading) return;
         item.Loading = true;
         try
         {
@@ -141,17 +157,28 @@ public sealed class ThumbnailList : ListBox
             int ph = Math.Max(1, (int)Math.Round(item.Height * dpi));
             var bmp = await doc.RenderPageAsync(item.Index, pw, ph, () => item.Wanted, lowPriority: true);
             if (bmp == null || _doc != doc) return;
-            var src = BitmapSource.Create(pw, ph, 96 * dpi, 96 * dpi, PixelFormats.Bgr32, null, bmp.Pixels, bmp.Stride);
+            BitmapSource src;
+            try { src = BitmapSource.Create(pw, ph, 96 * dpi, 96 * dpi, PixelFormats.Bgr32, null, bmp.Pixels, bmp.Stride); }
+            finally { bmp.Dispose(); }
             src.Freeze();
             item.Source = src;
-            _cached.AddLast(item);
+            item.CacheNode = _cached.AddLast(item);
             while (_cached.Count > CacheLimit)
             {
-                _cached.First!.Value.Source = null;
+                var oldest = _cached.First!.Value;
+                oldest.Source = null;
+                oldest.CacheNode = null;
                 _cached.RemoveFirst();
             }
         }
         catch { /* 그리지 못한 쪽은 흰 칸으로 둔다 */ }
         finally { item.Loading = false; }
+    }
+
+    private void Touch(Item item)
+    {
+        if (item.CacheNode is not { List: not null } node || !ReferenceEquals(node.List, _cached) || ReferenceEquals(_cached.Last, node)) return;
+        _cached.Remove(node);
+        _cached.AddLast(node);
     }
 }

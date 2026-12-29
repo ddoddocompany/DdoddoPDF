@@ -140,9 +140,15 @@ public partial class MainWindow
         PdfBitmap? bmp;
         try { bmp = await doc.RenderPageAsync(page, pw, ph, () => version == _presentVersion, rotation: rot); }
         catch { return; }
-        if (bmp == null || version != _presentVersion || !_presenting) return;
-        var wb = new WriteableBitmap(pw, ph, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Bgr32, null);
-        wb.WritePixels(new Int32Rect(0, 0, pw, ph), bmp.Pixels, bmp.Stride, 0);
+        if (bmp == null) return;
+        WriteableBitmap wb;
+        try
+        {
+            if (version != _presentVersion || !_presenting) return;
+            wb = new WriteableBitmap(pw, ph, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Bgr32, null);
+            wb.WritePixels(new Int32Rect(0, 0, pw, ph), bmp.Pixels, bmp.Stride, 0);
+        }
+        finally { bmp.Dispose(); }
         wb.Freeze();
         PresentImage.Source = wb;
     }

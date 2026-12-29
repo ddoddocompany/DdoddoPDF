@@ -19,6 +19,22 @@ public sealed partial class PagesView : ScrollViewer
     private const int MaxPixelSide = 8000;     // P0 상한. 넘으면 타일 그리기 도입 예정
     public const double MinZoom = 0.1, MaxZoom = 8.0;
 
+    /// <summary>화면 밖으로 나간 쪽 그림을 들고 있는 바이트 예산. 위아래로 오가며 읽을 때 다시 그리지 않게 한다.</summary>
+    public const long RenderCacheBudgetBytes = 192L * 1024 * 1024;
+
+    // 쪽 테두리 색. 쪽마다 새로 만들지 않고 얼려 둔 하나를 함께 쓴다.
+    private static readonly Brush FrameBorderBrush = CreateFrozenBrush(Color.FromRgb(0xC8, 0xC8, 0xC8));
+
+    private static Brush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>그림 캐시 키: 쪽 번호, 그린 픽셀 크기, 보기 회전.</summary>
+    internal readonly record struct PageKey(int Page, int Width, int Height, int Rotation);
+
     private sealed class Slot
     {
         public required Border Frame;
@@ -32,6 +48,11 @@ public sealed partial class PagesView : ScrollViewer
     private readonly Canvas _canvas = new();
     private readonly Dictionary<int, Slot> _slots = [];
     private readonly DispatcherTimer _renderTimer;
+    private readonly ByteBudgetLruCache<PageKey, BitmapSource> _cache = new(RenderCacheBudgetBytes);
+    private bool _layoutQueued;                 // 배치 마무리(스크롤 위치·보이는 쪽)를 미뤄 둔 상태
+    private bool _hasAnchor;
+    private int _anchorPage;
+    private double _anchorFrac;
     private PdfDocument? _doc;
     private double[] _tops = [];               // 각 쪽 위쪽 위치(DIP)
     private double _zoom = 1.0;
@@ -69,6 +90,12 @@ public sealed partial class PagesView : ScrollViewer
     /// <summary>화면에 만든 쪽 가운데 아직 그림이 없는 것이 있다.</summary>
     internal bool HasPendingRender => _slots.Values.Any(s => s.Image.Source == null);
 
+    /// <summary>그림 캐시에 들어 있는 쪽 수와 바이트(시험·점검용).</summary>
+    internal int CachedPageCount => _cache.Count;
+    internal long CachedBytes => _cache.TotalBytes;
+    internal IReadOnlyList<PageKey> CachedKeys => _cache.Keys.ToList();
+    internal int RenderRequestCount { get; private set; }     // 렌더 스레드에 실제로 그리기를 맡긴 횟수
+
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
@@ -86,6 +113,7 @@ public sealed partial class PagesView : ScrollViewer
         int r = PageRotation.Normalize(quarterTurns);
         if (r == _rotation) return;
         _rotation = r;
+        _cache.Clear();
         foreach (var s in _slots.Values)
         {
             s.RenderedScale = 0;
@@ -113,6 +141,9 @@ public sealed partial class PagesView : ScrollViewer
     public void SetDocument(PdfDocument? doc)
     {
         _doc = doc;
+        _cache.Clear();
+        PixelBufferPool.Clear();
+        _hasAnchor = false;
         foreach (var s in _slots.Values) s.Wanted = false;
         _slots.Clear();
         _canvas.Children.Clear();
@@ -124,6 +155,7 @@ public sealed partial class PagesView : ScrollViewer
         ScrollToVerticalOffset(0);
         ScrollToHorizontalOffset(0);
         if (Mode == ZoomMode.Custom) Relayout(false); else ApplyFit(false);
+        FlushLayout();                           // 문서를 새로 열 때만 바로 마무리한다
     }
 
     // ---------- 확대 ----------
@@ -183,18 +215,27 @@ public sealed partial class PagesView : ScrollViewer
     private double PageW(int i) => Dim(i).W * 96 / 72 * _zoom;
     private double PageH(int i) => Dim(i).H * 96 / 72 * _zoom;
 
+    /// <summary>
+    /// 쪽 위치·전체 높이를 다시 계산한다. 스크롤 위치 맞추기와 보이는 쪽 갱신은 화면 그리기 직전에 한 번만 한다
+    /// (Ctrl+휠을 연달아 돌려도 레이아웃을 매번 강제로 돌리지 않는다).
+    /// </summary>
     private void Relayout(bool keepAnchor)
     {
-        if (_doc == null) { _canvas.Width = _canvas.Height = 0; return; }
+        if (_doc == null) { _canvas.Width = _canvas.Height = 0; _hasAnchor = false; return; }
 
-        // 기준점: 화면 맨 위에 걸친 쪽과 그 쪽 안의 비율
-        int anchorPage = 0; double anchorFrac = 0;
-        if (keepAnchor && _tops.Length == _doc.PageCount && _tops.Length > 0)
+        // 기준점: 화면 맨 위에 걸친 쪽과 그 쪽 안의 비율. 마무리 전에 또 바뀌면 처음 잡은 기준점을 그대로 쓴다.
+        if (!keepAnchor) _hasAnchor = false;
+        else if (!_layoutQueued)
         {
-            anchorPage = PageAt(VerticalOffset);
-            double bottom = anchorPage + 1 < _tops.Length ? _tops[anchorPage + 1] - Gap : _canvas.Height - Margin_;
-            double h = bottom - _tops[anchorPage];   // 바뀌기 전 높이
-            anchorFrac = h > 0 ? (VerticalOffset - _tops[anchorPage]) / h : 0;
+            _hasAnchor = false;
+            if (_tops.Length == _doc.PageCount && _tops.Length > 0)
+            {
+                _anchorPage = PageAt(VerticalOffset);
+                double bottom = _anchorPage + 1 < _tops.Length ? _tops[_anchorPage + 1] - Gap : _canvas.Height - Margin_;
+                double h = bottom - _tops[_anchorPage];   // 바뀌기 전 높이
+                _anchorFrac = h > 0 ? (VerticalOffset - _tops[_anchorPage]) / h : 0;
+                _hasAnchor = true;
+            }
         }
 
         int n = _doc.PageCount;
@@ -211,12 +252,30 @@ public sealed partial class PagesView : ScrollViewer
 
         foreach (var (i, s) in _slots) PlaceSlot(i, s);
 
-        if (keepAnchor && n > 0)
-            ScrollToVerticalOffset(_tops[anchorPage] + anchorFrac * PageH(anchorPage));
-        UpdateLayout();
-        UpdateVisible();
         _renderTimer.Stop();
         _renderTimer.Start();                    // 확대가 멈추면 새로 그린다(그동안은 늘린 비트맵)
+        if (_layoutQueued) return;
+        _layoutQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Render, FinishLayout);
+    }
+
+    private void FinishLayout()
+    {
+        if (!_layoutQueued) return;
+        _layoutQueued = false;
+        if (_doc == null || _tops.Length == 0) return;
+        if (_hasAnchor && _anchorPage < _tops.Length)
+            ScrollToVerticalOffset(_tops[_anchorPage] + _anchorFrac * PageH(_anchorPage));
+        _hasAnchor = false;
+        UpdateVisible();
+    }
+
+    /// <summary>미뤄 둔 배치 마무리를 지금 한다. 바로 이어서 위치를 읽거나 옮겨야 할 때만 쓴다.</summary>
+    private void FlushLayout()
+    {
+        if (!_layoutQueued) return;
+        UpdateLayout();
+        FinishLayout();
     }
 
     private void PlaceSlot(int i, Slot s)
@@ -273,7 +332,7 @@ public sealed partial class PagesView : ScrollViewer
             var frame = new Border
             {
                 Background = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)),
+                BorderBrush = FrameBorderBrush,
                 BorderThickness = new Thickness(0.5),
                 Child = layers,
             };
@@ -282,6 +341,7 @@ public sealed partial class PagesView : ScrollViewer
             _canvas.Children.Add(frame);
             PlaceSlot(i, s);
             DrawOverlay(i, s);
+            TryUseCached(i, s);
             added = true;
         }
         if (added) { RequestRenders(); LoadVisibleText(); LoadVisibleLinks(); }
@@ -293,22 +353,63 @@ public sealed partial class PagesView : ScrollViewer
 
     // ---------- 그리기 ----------
 
+    private double CurrentScale() => 96.0 / 72.0 * _zoom * VisualTreeHelper.GetDpi(this).DpiScaleX;   // 픽셀/포인트
+
+    /// <summary>쪽 i 를 scale(픽셀/포인트)로 그릴 때의 비트맵 크기.</summary>
+    private (int W, int H) PagePixels(int i, double scale)
+    {
+        var (ptW, ptH) = Dim(i);
+        double sc = Math.Min(scale, MaxPixelSide / Math.Max(ptW, ptH));
+        return (Math.Max(1, (int)Math.Round(ptW * sc)), Math.Max(1, (int)Math.Round(ptH * sc)));
+    }
+
+    /// <summary>방금 만든 쪽에 같은 크기로 그려 둔 그림이 있으면 다시 그리지 않고 쓴다.</summary>
+    private bool TryUseCached(int i, Slot s)
+    {
+        if (_doc == null || s.Image.Source != null) return false;
+        double scale = CurrentScale();
+        var (pw, ph) = PagePixels(i, scale);
+        if (!_cache.TryGet(new PageKey(i, pw, ph, _rotation), out var bmp)) return false;
+        s.Image.Source = bmp;
+        s.RenderedScale = scale;
+        s.RequestedScale = scale;
+        return true;
+    }
+
+    /// <summary>지금 배율과 맞지 않는 옛 그림(확대·회전·문서가 바뀌기 전 것)을 캐시에서 뺀다.</summary>
+    private void PurgeStaleCache(double scale)
+    {
+        if (_doc == null) { _cache.Clear(); return; }
+        var doc = _doc;
+        _cache.RemoveWhere(k =>
+        {
+            if (k.Page >= doc.PageCount || k.Rotation != _rotation) return true;
+            var (pw, ph) = PagePixels(k.Page, scale);
+            return k.Width != pw || k.Height != ph;
+        });
+    }
+
     private void RequestRenders()
     {
         if (_doc == null) return;
         var doc = _doc;
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
         double scale = 96.0 / 72.0 * _zoom * dpi;   // 픽셀/포인트
+        PurgeStaleCache(scale);
         // 보이는 쪽 먼저, 그다음 앞뒤 쪽
         int center = Math.Max(0, _currentPage);
-        foreach (var (i, s) in _slots.OrderBy(kv => Math.Abs(kv.Key - center)))
+        foreach (var (i, s) in _slots.OrderBy(kv => Math.Abs(kv.Key - center)).ToList())
         {
             if (Math.Abs(s.RenderedScale - scale) < 1e-6 || Math.Abs(s.RequestedScale - scale) < 1e-6) continue;
             s.RequestedScale = scale;
-            var (ptW, ptH) = Dim(i);
-            double sc = Math.Min(scale, MaxPixelSide / Math.Max(ptW, ptH));
-            int pw = Math.Max(1, (int)Math.Round(ptW * sc));
-            int ph = Math.Max(1, (int)Math.Round(ptH * sc));
+            var (pw, ph) = PagePixels(i, scale);
+            if (_cache.TryGet(new PageKey(i, pw, ph, _rotation), out var cached))
+            {
+                s.Image.Source = cached;
+                s.RenderedScale = scale;
+                continue;
+            }
+            RenderRequestCount++;
             _ = RenderSlotAsync(doc, i, s, scale, pw, ph, dpi, _rotation);
         }
     }
@@ -318,10 +419,25 @@ public sealed partial class PagesView : ScrollViewer
         PdfBitmap? bmp;
         try { bmp = await doc.RenderPageAsync(index, pw, ph, () => s.Wanted && rotation == _rotation, rotation: rotation); }
         catch { return; }
-        if (bmp == null || !s.Wanted || _doc != doc || rotation != _rotation || Math.Abs(s.RequestedScale - scale) > 1e-6) return;
-        var wb = new WriteableBitmap(pw, ph, 96 * dpi, 96 * dpi, PixelFormats.Bgr32, null);
-        wb.WritePixels(new Int32Rect(0, 0, pw, ph), bmp.Pixels, bmp.Stride, 0);
-        wb.Freeze();
+        if (bmp == null) return;
+        BitmapSource? wb = null;
+        try
+        {
+            if (_doc != doc || rotation != _rotation) return;
+            bool slotNeedsIt = s.Wanted && Math.Abs(s.RequestedScale - scale) <= 1e-6;
+            bool cacheable = Math.Abs(CurrentScale() - scale) <= 1e-6;
+            if (!slotNeedsIt && !cacheable) return;
+            // 렌더 스레드가 풀 버퍼에 그려 둔 것을 곧바로 비트맵으로 옮기고 버퍼는 돌려준다(큰 중간 배열을 새로 만들지 않는다).
+            var w = new WriteableBitmap(pw, ph, 96 * dpi, 96 * dpi, PixelFormats.Bgr32, null);
+            w.WritePixels(new Int32Rect(0, 0, pw, ph), bmp.Pixels, bmp.Stride, 0);
+            w.Freeze();
+            wb = w;
+        }
+        finally { bmp.Dispose(); }
+        if (wb == null) return;
+        // 화면에서 벗어난 쪽도 바로 버리지 않고 예산 안에서 들고 있는다.
+        if (Math.Abs(CurrentScale() - scale) <= 1e-6) _cache.Put(new PageKey(index, pw, ph, rotation), wb, (long)pw * ph * 4);
+        if (!s.Wanted || Math.Abs(s.RequestedScale - scale) > 1e-6) return;
         s.Image.Source = wb;
         s.RenderedScale = scale;
     }
@@ -333,6 +449,7 @@ public sealed partial class PagesView : ScrollViewer
         if (_doc == null || _tops.Length == 0) return;
         index = Math.Clamp(index, 0, _tops.Length - 1);
         _gotoPage = -1;
+        FlushLayout();                           // 미뤄 둔 배치가 있으면 먼저 마무리해야 이동 위치가 맞다
         ScrollToVerticalOffset(_tops[index] - Margin_ / 2);
         UpdateLayout();
         _gotoPage = index;

@@ -47,7 +47,7 @@ public sealed class PdfPaginator : DocumentPaginator
         double scale = Math.Min(PrintDpi / 96, MaxPixelSide / Math.Max(drawW, drawH));
         int pw = Math.Max(1, (int)(drawW * scale));
         int ph = Math.Max(1, (int)(drawH * scale));
-        var bmp = _doc.RenderForPrintAsync(index, pw, ph).GetAwaiter().GetResult();
+        using var bmp = _doc.RenderForPrintAsync(index, pw, ph).GetAwaiter().GetResult();
         var image = BitmapSource.Create(pw, ph, 96, 96, PixelFormats.Bgr32, null, bmp.Pixels, bmp.Stride);
         image.Freeze();
 

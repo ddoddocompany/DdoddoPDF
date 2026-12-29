@@ -161,7 +161,8 @@ public partial class MainWindow
         {
             for (int p = 0; p < doc.PageCount; p++)
             {
-                var matches = await doc.FindOnPageAsync(p, query, matchCase);
+                // 낮은 우선순위: 큰 문서를 찾는 동안에도 보이는 쪽을 그리는 일이 밀리지 않는다.
+                var matches = await doc.FindOnPageAsync(p, query, matchCase, lowPriority: true);
                 if (version != _findVersion || _doc != doc) return;
                 if (matches.Count == 0) continue;
                 // 지금 보던 쪽부터의 첫 결과를 고른다.

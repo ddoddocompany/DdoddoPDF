@@ -104,8 +104,10 @@ public sealed unsafe partial class PdfDocument : IDisposable
             PdfiumNative.FPDF_RenderPageBitmap(bmp, page, 0, 0, pixelWidth, pixelHeight, PageRotation.Normalize(rotation),
                 flags);
             int stride = PdfiumNative.FPDFBitmap_GetStride(bmp);
-            var pixels = new byte[stride * pixelHeight];
-            Marshal.Copy((nint)PdfiumNative.FPDFBitmap_GetBuffer(bmp), pixels, 0, pixels.Length);
+            // 다 쓴 버퍼를 다시 받아 쓴다(PdfBitmap.Dispose). 수십 MB 배열을 매번 새로 만들지 않는다.
+            int bytes = checked(stride * pixelHeight);
+            var pixels = PixelBufferPool.Rent(bytes);
+            Marshal.Copy((nint)PdfiumNative.FPDFBitmap_GetBuffer(bmp), pixels, 0, bytes);
             return new PdfBitmap(pixelWidth, pixelHeight, stride, pixels);
         }
         finally

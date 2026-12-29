@@ -4,6 +4,7 @@
     <Project Path="src/DdoddoPDF.Core/DdoddoPDF.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DdoddoPDF.App.Tests/DdoddoPDF.App.Tests.csproj" />
     <Project Path="tests/DdoddoPDF.Tests/DdoddoPDF.Tests.csproj" />
   </Folder>
 </Solution>

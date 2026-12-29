@@ -39,8 +39,8 @@ public sealed unsafe partial class PdfDocument
             return new string(buffer, 0, Math.Clamp(written, 0, buffer.Length)).TrimEnd('\0');
         }));
 
-    /// <summary>한 쪽에서 찾는다.</summary>
-    public Task<IReadOnlyList<SearchMatch>> FindOnPageAsync(int index, string query, bool matchCase)
+    /// <summary>한 쪽에서 찾는다. lowPriority 면 화면을 그리는 일이 없을 때만 실행한다(문서 전체 찾기).</summary>
+    public Task<IReadOnlyList<SearchMatch>> FindOnPageAsync(int index, string query, bool matchCase, bool lowPriority = false)
         => _queue.Run(() => WithTextPage<IReadOnlyList<SearchMatch>>(index, (page, text) =>
         {
             var list = new List<SearchMatch>();
@@ -61,7 +61,7 @@ public sealed unsafe partial class PdfDocument
             }
             finally { PdfiumNative.FPDFText_FindClose(find); }
             return list;
-        }));
+        }), lowPriority);
 
     // ---------- 렌더 스레드에서만 ----------
 

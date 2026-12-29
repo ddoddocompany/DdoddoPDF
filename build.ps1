@@ -16,6 +16,8 @@ if ($LASTEXITCODE -ne 0) { throw 'App build failed' }
 if ($Test) {
     dotnet test "$root\tests\DdoddoPDF.Tests\DdoddoPDF.Tests.csproj" -nologo -p:UseSharedCompilation=false
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+    dotnet test "$root\tests\DdoddoPDF.App.Tests\DdoddoPDF.App.Tests.csproj" -nologo -p:UseSharedCompilation=false
+    if ($LASTEXITCODE -ne 0) { throw 'App tests failed' }
 }
 
 if ($Package) {
