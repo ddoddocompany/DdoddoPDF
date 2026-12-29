@@ -91,8 +91,24 @@ public sealed unsafe partial class PdfDocument : IDisposable
             return Render(index, pixelWidth, pixelHeight, PdfiumNative.FPDF_ANNOT | PdfiumNative.FPDF_LCD_TEXT, rotation);
         }, lowPriority);
 
-    // 렌더 스레드에서만 부른다. rotation: 보기 회전(시계 방향 90도 단위). pixelWidth·pixelHeight 는 회전한 뒤의 크기.
-    private PdfBitmap Render(int index, int pixelWidth, int pixelHeight, int flags, int rotation = 0)
+    /// <summary>
+    /// 그림 파일·클립보드용으로 한 쪽의 일부를 그린다(화면용 LCD 글자 다듬기는 끈다).
+    /// pageWidth·pageHeight 는 쪽 전체를 그릴 때의 픽셀 크기(회전한 뒤), x·y·width·height 는 그 안에서 잘라 낼 부분.
+    /// 잘라 낼 크기만큼만 메모리를 쓴다.
+    /// </summary>
+    public Task<PdfBitmap> RenderRegionAsync(int index, int pageWidth, int pageHeight, int x, int y, int width, int height, int rotation = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageWidth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageHeight);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        return _queue.Run(() => Render(index, width, height, PdfiumNative.FPDF_ANNOT, rotation, -x, -y, pageWidth, pageHeight));
+    }
+
+    // 렌더 스레드에서만 부른다. rotation: 보기 회전(시계 방향 90도 단위). pixelWidth·pixelHeight 는 비트맵 크기.
+    // sizeX·sizeY 를 주면 그 크기로 그린 쪽을 (startX, startY) 만큼 옮겨 비트맵에 걸친 부분만 남긴다.
+    private PdfBitmap Render(int index, int pixelWidth, int pixelHeight, int flags, int rotation = 0,
+        int startX = 0, int startY = 0, int sizeX = 0, int sizeY = 0)
     {
         if (_doc == 0) throw new ObjectDisposedException(nameof(PdfDocument));
         nint page = PdfiumNative.FPDF_LoadPage(_doc, index);
@@ -101,8 +117,8 @@ public sealed unsafe partial class PdfDocument : IDisposable
         try
         {
             PdfiumNative.FPDFBitmap_FillRect(bmp, 0, 0, pixelWidth, pixelHeight, 0xFFFFFFFF);
-            PdfiumNative.FPDF_RenderPageBitmap(bmp, page, 0, 0, pixelWidth, pixelHeight, PageRotation.Normalize(rotation),
-                flags);
+            PdfiumNative.FPDF_RenderPageBitmap(bmp, page, startX, startY, sizeX > 0 ? sizeX : pixelWidth, sizeY > 0 ? sizeY : pixelHeight,
+                PageRotation.Normalize(rotation), flags);
             int stride = PdfiumNative.FPDFBitmap_GetStride(bmp);
             // 다 쓴 버퍼를 다시 받아 쓴다(PdfBitmap.Dispose). 수십 MB 배열을 매번 새로 만들지 않는다.
             int bytes = checked(stride * pixelHeight);

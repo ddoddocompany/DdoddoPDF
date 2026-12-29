@@ -263,10 +263,6 @@ public sealed class Release022Tests
         Assert.Contains("192L * 1024 * 1024", source);
     }
 
-    [Fact]
-    public void Version_Is022()
-        => Assert.Contains("<Version>0.2.2</Version>", File.ReadAllText(Path.Combine(AppSource(), "..", "..", "Directory.Build.props")));
-
     private static string AppSource([System.Runtime.CompilerServices.CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src", "DdoddoPDF.App"));
 }

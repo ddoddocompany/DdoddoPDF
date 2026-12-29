@@ -21,6 +21,7 @@ internal sealed class DocTab
     public int Rotation;
     public IReadOnlyList<OutlineNode> Outline { get; set; } = [];
     public List<PdfAnnotation> Annotations { get; set; } = [];
+    public IReadOnlyList<PdfBookmark> Bookmarks { get; set; } = [];
     public bool OutlineTabSelected;
     public bool FindOpen;
     public string FindText = "";
@@ -76,6 +77,7 @@ public partial class MainWindow
         {
             Doc = doc, Path = full, Page = Math.Clamp(startPage, 0, Math.Max(0, doc.PageCount - 1)),
             Annotations = App.IsCapturing ? [] : LoadAnnotations(full).ToList(),
+            Bookmarks = App.IsCapturing ? [] : LoadBookmarks(full),
         };
         switch (App.Settings.DefaultZoom)
         {
@@ -182,6 +184,8 @@ public partial class MainWindow
         ShowPanel(_panelWanted);
         RotateButton.IsEnabled = _doc != null;
         PageBox.IsEnabled = _doc != null;
+        ViewButton.IsEnabled = _doc != null;
+        ToolsButton.IsEnabled = _doc != null;
         Pages.SetDocument(_doc);
         Pages.SetAnnotations(tab is { IsMarkdown: false } ? tab.Annotations : []);
         Pages.SetRotation(tab?.Rotation ?? 0);
@@ -205,6 +209,7 @@ public partial class MainWindow
         RebuildTabStrip();
         UpdatePageUi();
         UpdateZoomUi();
+        RefreshBookmarks();
         if (tab != null)
         {
             if (tab.FindOpen)

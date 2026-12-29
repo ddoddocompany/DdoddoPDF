@@ -33,20 +33,27 @@
                 <Rectangle Style="{StaticResource ToolSep}"/>
                 <Button Content="패널" ToolTip="미리보기·목차 패널 (F4)" Click="TogglePanel_Click"/>
                 <Rectangle Style="{StaticResource ToolSep}"/>
-                <Button x:Name="PrevButton" Content="◀" ToolTip="이전 쪽" Click="Prev_Click"/>
-                <TextBox x:Name="PageBox" Width="54" Margin="2,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
-                         ToolTip="쪽 번호 (Ctrl+G)" KeyDown="PageBox_KeyDown" GotKeyboardFocus="PageBox_GotFocus"/>
-                <TextBlock x:Name="PageCountText" Text="/ 0" VerticalAlignment="Center" Margin="4,0"/>
-                <Button x:Name="NextButton" Content="▶" ToolTip="다음 쪽" Click="Next_Click"/>
+                <!-- 쪽 이동·확대 단추는 줄이 바뀔 때 갈라지지 않게 묶는다 -->
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="PrevButton" Content="◀" ToolTip="이전 쪽" Click="Prev_Click"/>
+                    <TextBox x:Name="PageBox" Width="54" Margin="2,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
+                             ToolTip="쪽 번호 (Ctrl+G)" KeyDown="PageBox_KeyDown" GotKeyboardFocus="PageBox_GotFocus"/>
+                    <TextBlock x:Name="PageCountText" Text="/ 0" VerticalAlignment="Center" Margin="4,0"/>
+                    <Button x:Name="NextButton" Content="▶" ToolTip="다음 쪽" Click="Next_Click"/>
+                </StackPanel>
                 <Rectangle Style="{StaticResource ToolSep}"/>
-                <Button Content="−" ToolTip="축소 (Ctrl+-)" Click="ZoomOut_Click"/>
-                <ComboBox x:Name="ZoomBox" Width="108" Margin="2,0" IsEditable="True" VerticalContentAlignment="Center"
-                          SelectionChanged="ZoomBox_SelectionChanged" KeyDown="ZoomBox_KeyDown"/>
-                <Button Content="+" ToolTip="확대 (Ctrl++)" Click="ZoomIn_Click"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="−" ToolTip="축소 (Ctrl+-)" Click="ZoomOut_Click"/>
+                    <ComboBox x:Name="ZoomBox" Width="108" Margin="2,0" IsEditable="True" VerticalContentAlignment="Center"
+                              SelectionChanged="ZoomBox_SelectionChanged" KeyDown="ZoomBox_KeyDown"/>
+                    <Button Content="+" ToolTip="확대 (Ctrl++)" Click="ZoomIn_Click"/>
+                </StackPanel>
                 <Button Content="너비 맞춤" ToolTip="너비 맞춤 (Ctrl+0)" Click="FitWidth_Click"/>
                 <Button Content="쪽 맞춤" Click="FitPage_Click"/>
                 <Button x:Name="RotateButton" Content="회전" ToolTip="오른쪽으로 90° 회전 (Ctrl+R), 왼쪽으로 (Ctrl+Shift+R)" Click="Rotate_Click" IsEnabled="False"/>
+                <Button x:Name="ViewButton" Content="보기 ▾" ToolTip="한 쪽씩 / 두 쪽 나란히" Click="ViewMenu_Click" IsEnabled="False"/>
                 <Rectangle Style="{StaticResource ToolSep}"/>
+                <Button x:Name="ToolsButton" Content="도구 ▾" ToolTip="문서 정보 (Ctrl+D), 그림으로 저장 (Ctrl+Shift+S), 영역 복사 (Ctrl+Shift+C), 책갈피 (Ctrl+B)" Click="ToolsMenu_Click" IsEnabled="False"/>
                 <Button x:Name="FindButton" Content="찾기" ToolTip="찾기 (Ctrl+F)" Click="Find_Click"/>
                 <Button Content="도움말" ToolTip="단축키 안내 (F1)" Click="Help_Click"/>
                 <StackPanel x:Name="PrintProgressPanel" Orientation="Horizontal" Visibility="Collapsed">
@@ -77,6 +84,12 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <TabControl x:Name="SidePanel" BorderThickness="0" Padding="0">
+                <TabControl.Resources>
+                    <!-- 탭이 셋이라 좁은 패널(200px)에서도 한 줄에 들어가게 여백을 줄인다 -->
+                    <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                        <Setter Property="Padding" Value="9,7"/>
+                    </Style>
+                </TabControl.Resources>
                 <TabItem x:Name="ThumbsTab" Header="미리보기">
                     <local:ThumbnailList x:Name="Thumbs"/>
                 </TabItem>
@@ -99,6 +112,51 @@
                             </HierarchicalDataTemplate>
                         </TreeView.ItemTemplate>
                     </TreeView>
+                </TabItem>
+                <TabItem x:Name="BookmarksTab" Header="책갈피">
+                    <DockPanel Background="{DynamicResource Panel}">
+                        <Button x:Name="BookmarkToggleButton" DockPanel.Dock="Top" Margin="8,8,8,4" Padding="8,5" Click="BookmarkToggle_Click">
+                            <TextBlock x:Name="BookmarkToggleText" Text="책갈피 추가 (Ctrl+B)" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </Button>
+                        <TextBlock x:Name="BookmarkEmptyText" DockPanel.Dock="Top" Margin="12,8" TextWrapping="Wrap" FontSize="13"
+                                   Foreground="{DynamicResource Muted}"
+                                   Text="아직 책갈피가 없어요. 다시 보고 싶은 쪽에서 Ctrl+B 를 누르세요."/>
+                        <ListBox x:Name="BookmarkList" BorderThickness="0" Background="Transparent" Padding="4,2"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                                 KeyDown="BookmarkList_KeyDown">
+                            <ListBox.Resources>
+                                <ContextMenu x:Key="BookmarkItemMenu">
+                                    <MenuItem Header="이름 바꾸기…" InputGestureText="F2" Click="BookmarkMenuRename_Click"/>
+                                    <MenuItem Header="책갈피 지우기" InputGestureText="Delete" Click="BookmarkMenuDelete_Click"/>
+                                </ContextMenu>
+                            </ListBox.Resources>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Cursor" Value="Hand"/>
+                                    <EventSetter Event="MouseLeftButtonUp" Handler="Bookmark_Click"/>
+                                    <Setter Property="ContextMenu" Value="{StaticResource BookmarkItemMenu}"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="2,2">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                            <Button Style="{StaticResource ToolButton}" Content="✎" ToolTip="이름 바꾸기 (F2)" Focusable="False"
+                                                    MinWidth="28" MinHeight="28" Padding="4,0" Margin="0" Click="BookmarkRename_Click"/>
+                                            <Button Style="{StaticResource ToolButton}" Content="×" ToolTip="책갈피 지우기 (Delete)" Focusable="False"
+                                                    MinWidth="28" MinHeight="28" Padding="4,0" Margin="0" Click="BookmarkDelete_Click"/>
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,4,0">
+                                            <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap"
+                                                       TextTrimming="CharacterEllipsis" LineHeight="21" MaxHeight="63"/>
+                                            <TextBlock Text="{Binding PageText}" FontSize="12.5" Foreground="{DynamicResource Muted}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
                 </TabItem>
             </TabControl>
             <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch"
@@ -124,6 +182,18 @@
                     <Button x:Name="FindCloseButton" Content="×" ToolTip="닫기 (Esc)" Click="FindClose_Click"/>
                 </StackPanel>
             </Border>
+            <!-- 영역 캡처 중 안내 -->
+            <Border x:Name="CaptureBar" Grid.Column="2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Margin="8,8,8,0" Padding="12,6" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="8">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.18" Color="Black"/>
+                </Border.Effect>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="취소 (Esc)" Margin="10,0,0,0" Click="CaptureCancel_Click"/>
+                    <TextBlock Text="복사할 부분을 마우스로 끌어 고르세요" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+            </Border>
+            <local:ToastPill x:Name="Toast" Grid.Column="2" Margin="12,0,12,20"/>
             <Grid x:Name="EmptyView" Grid.ColumnSpan="3" Background="{DynamicResource Surface}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="620" Margin="16,0">
                     <TextBlock Text="PDF·마크다운 파일을 끌어다 놓거나 [파일 열기]를 누르세요" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>

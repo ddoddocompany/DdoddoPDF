@@ -162,6 +162,7 @@ public sealed partial class PagesView
     private void OnCanvasContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         HideMemoTip();
+        if (IsRegionCapturing) { CancelRegionCapture(); e.Handled = true; return; }   // 오른쪽 버튼 = 캡처 취소
         var hit = AnnotationAt(Mouse.GetPosition(_canvas));
         var menu = new ContextMenu();
         if (hit != null)

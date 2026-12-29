@@ -28,6 +28,9 @@
                 <ControlTemplate TargetType="MenuItem">
                     <Border x:Name="b" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
                         <DockPanel>
+                            <!-- 고를 수 있는 항목에만 표시 자리가 생긴다 -->
+                            <TextBlock x:Name="check" DockPanel.Dock="Left" Width="20" Text="" FontWeight="Bold"
+                                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed"/>
                             <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding InputGestureText}" Margin="24,0,0,0"
                                        Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
@@ -39,6 +42,12 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                        <Trigger Property="IsCheckable" Value="True">
+                            <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="check" Property="Text" Value="✓"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

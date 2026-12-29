@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     private bool _updatingZoomBox;
     private bool _panelWanted = true;
     private double _panelWidth = 260;
-    private const double PanelMinWidth = 180, PanelMaxWidth = 600;
+    private const double PanelMinWidth = 200, PanelMaxWidth = 600;
 
     public MainWindow()
     {
@@ -30,12 +30,13 @@ public partial class MainWindow : Window
         ThemeManager.Changed += RepaintMarkdownFind;
         Closed += (_, _) => ThemeManager.Changed -= RepaintMarkdownFind;
         ZoomBox.ItemsSource = new[] { FitWidthText, FitPageText, ActualText, "50%", "75%", "100%", "125%", "150%", "200%", "300%", "400%" };
-        Pages.CurrentPageChanged += (_, _) => { UpdatePageUi(); Thumbs.SetCurrentPage(Pages.CurrentPage); };
+        Pages.CurrentPageChanged += (_, _) => { UpdatePageUi(); Thumbs.SetCurrentPage(Pages.CurrentPage); UpdateBookmarkButton(); };
         Thumbs.PageChosen += i => Pages.GoToPage(i);
         Pages.ZoomChanged += (_, _) => UpdateZoomUi();
         Pages.LinkActivated += OnLinkActivated;
         InitAnnotations();
-        Closed += (_, _) => { ShutdownTabs(); _queue.Dispose(); };
+        InitTools();
+        Closed +=(_, _) => { ShutdownTabs(); _queue.Dispose(); };
         Loaded += async (_, _) =>
         {
             if (App.CaptureOutputPath is { } capture)
@@ -86,7 +87,8 @@ public partial class MainWindow : Window
     {
         Outline.ItemsSource = nodes;
         OutlineTab.Visibility = nodes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (nodes.Count == 0) SidePanel.SelectedItem = ThumbsTab;
+        // 목차 탭을 보던 중에 목차 없는 문서로 가면 미리보기로. 책갈피 탭은 그대로 둔다.
+        if (nodes.Count == 0 && ReferenceEquals(SidePanel.SelectedItem, OutlineTab)) SidePanel.SelectedItem = ThumbsTab;
     }
 
     private void Outline_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e) => GoToOutline(e.NewValue);
@@ -109,6 +111,8 @@ public partial class MainWindow : Window
         bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
         bool md = MdActive;
         if (_presenting) { HandlePresentKey(e); return; }
+        // 영역 캡처 중의 Esc 는 찾기 닫기·전체 화면 끝내기보다 먼저 캡처를 취소한다.
+        if (e.Key == Key.Escape && Pages.IsRegionCapturing) { e.Handled = true; Pages.CancelRegionCapture(); return; }
         if (HandleTextKeys(e)) return;
         if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; ToggleFullScreen(); }
         else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; StartPresentation(); }
@@ -123,18 +127,23 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Tab && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; SwitchTab(-1); }
         else if (ctrl && e.Key == Key.P) { e.Handled = true; Print(); }
         else if (ctrl && e.Key == Key.H && !md && e.OriginalSource is not TextBox) { e.Handled = true; HighlightSelection(); }
+        else if (ctrl && e.Key == Key.D) { e.Handled = true; await ShowDocumentInfoAsync(); }
+        else if (ctrl && e.Key == Key.B) { e.Handled = true; ToggleBookmark(); }
+        else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.S) { e.Handled = true; await SavePageImageAsync(); }
+        else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.C) { e.Handled = true; ToggleRegionCapture(); }
         else if (ctrl && e.Key == Key.G) { e.Handled = true; if (_doc != null) PageBox.Focus(); }
         else if (ctrl && (e.Key == Key.OemPlus || e.Key == Key.Add)) { e.Handled = true; StepZoom(+1); }
         else if (ctrl && (e.Key == Key.OemMinus || e.Key == Key.Subtract)) { e.Handled = true; StepZoom(-1); }
         else if (ctrl && (e.Key == Key.D0 || e.Key == Key.NumPad0)) { e.Handled = true; ResetZoomToWidth(); }
         else if (Outline.IsKeyboardFocusWithin && e.Key is Key.Left or Key.Right or Key.Home or Key.End) return;   // 목차 안 이동에 쓴다
+        else if (BookmarkList.IsKeyboardFocusWithin && e.Key is Key.Home or Key.End or Key.PageUp or Key.PageDown) return;   // 책갈피 목록 안 이동
         else if (!md && e.OriginalSource is not TextBox && Keyboard.Modifiers == ModifierKeys.None)
         {
             // 쪽 단위 이동(마크다운 화면은 뷰어가 직접 스크롤한다). 편집 칸에 있을 때는 건드리지 않는다.
             switch (e.Key)
             {
-                case Key.PageDown: case Key.Right when !CanScrollHorizontally(): Pages.GoToPage(Pages.CurrentPage + 1); e.Handled = true; break;
-                case Key.PageUp: case Key.Left when !CanScrollHorizontally(): Pages.GoToPage(Pages.CurrentPage - 1); e.Handled = true; break;
+                case Key.PageDown: case Key.Right when !CanScrollHorizontally(): Pages.StepPage(+1); e.Handled = true; break;
+                case Key.PageUp: case Key.Left when !CanScrollHorizontally(): Pages.StepPage(-1); e.Handled = true; break;
                 case Key.Home: Pages.GoToPage(0); e.Handled = true; break;
                 case Key.End: Pages.GoToPage(Pages.PageCount - 1); e.Handled = true; break;
             }
@@ -145,7 +154,13 @@ public partial class MainWindow : Window
 
     private void Help_Click(object sender, RoutedEventArgs e) => ShowHelp();
 
-    private void Settings_Click(object sender, RoutedEventArgs e) => new SettingsWindow { Owner = this }.ShowDialog();
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (new SettingsWindow { Owner = this }.ShowDialog() != true) return;
+        ApplyViewSettings();
+        UpdatePageUi();
+        UpdateZoomUi();
+    }
 
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
@@ -185,8 +200,8 @@ public partial class MainWindow : Window
 
     // ---------- 쪽 이동 ----------
 
-    private void Prev_Click(object sender, RoutedEventArgs e) => Pages.GoToPage(Pages.CurrentPage - 1);
-    private void Next_Click(object sender, RoutedEventArgs e) => Pages.GoToPage(Pages.CurrentPage + 1);
+    private void Prev_Click(object sender, RoutedEventArgs e) => Pages.StepPage(-1);
+    private void Next_Click(object sender, RoutedEventArgs e) => Pages.StepPage(+1);
 
     private void PageBox_GotFocus(object sender, KeyboardFocusChangedEventArgs e) => PageBox.SelectAll();
 
@@ -207,10 +222,17 @@ public partial class MainWindow : Window
         int count = Pages.PageCount;
         PageCountText.Text = $"/ {count}";
         if (!PageBox.IsKeyboardFocused) PageBox.Text = count > 0 ? (Pages.CurrentPage + 1).ToString() : "";
-        StatusPage.Text = count > 0 ? $"{Pages.CurrentPage + 1} / {count}쪽" : MdActive ? "마크다운 문서" : "";
+        StatusPage.Text = count > 0 ? $"{StatusPageNumbers()} / {count}쪽" : MdActive ? "마크다운 문서" : "";
         StatusSize.Text = PageSizeText(Pages.Document, Pages.CurrentPage);
-        PrevButton.IsEnabled = count > 0 && Pages.CurrentPage > 0;
-        NextButton.IsEnabled = count > 0 && Pages.CurrentPage < count - 1;
+        PrevButton.IsEnabled = Pages.CanStep(-1);
+        NextButton.IsEnabled = Pages.CanStep(+1);
+    }
+
+    /// <summary>두 쪽이 나란히 있으면 "2-3", 아니면 "2".</summary>
+    private string StatusPageNumbers()
+    {
+        var (first, n) = Pages.CurrentRow;
+        return Pages.TwoPage && n > 1 ? $"{first + 1}-{first + n}" : (Pages.CurrentPage + 1).ToString();
     }
 
     // ---------- 확대 ----------

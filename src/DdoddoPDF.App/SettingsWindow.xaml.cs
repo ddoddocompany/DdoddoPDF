@@ -26,6 +26,9 @@ public partial class SettingsWindow : Window
         ThemeSystemRadio.IsChecked = s.Theme == AppThemeMode.System;
         ThemeLightRadio.IsChecked = s.Theme == AppThemeMode.Light;
         ThemeDarkRadio.IsChecked = s.Theme == AppThemeMode.Dark;
+        ViewTwoRadio.IsChecked = s.DefaultView == DefaultViewMode.TwoPage;
+        ViewOneRadio.IsChecked = s.DefaultView != DefaultViewMode.TwoPage;
+        CoverBox.IsChecked = s.TwoPageShowCover;
     }
 
     private void Defaults_Click(object sender, RoutedEventArgs e) => Show(new AppSettings());
@@ -40,6 +43,8 @@ public partial class SettingsWindow : Window
                 : ZoomActualRadio.IsChecked == true ? DefaultZoomMode.ActualSize : DefaultZoomMode.FitWidth,
             Theme = ThemeLightRadio.IsChecked == true ? AppThemeMode.Light
                 : ThemeDarkRadio.IsChecked == true ? AppThemeMode.Dark : AppThemeMode.System,
+            DefaultView = ViewTwoRadio.IsChecked == true ? DefaultViewMode.TwoPage : DefaultViewMode.Continuous,
+            TwoPageShowCover = CoverBox.IsChecked == true,
         };
         if (!App.TrySaveSettings(next))
             MessageBox.Show(this, "설정을 파일에 저장하지 못했습니다. 이번 실행 동안만 적용됩니다.", "또또PDF리더", MessageBoxButton.OK, MessageBoxImage.Information);

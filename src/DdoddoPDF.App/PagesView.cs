@@ -11,11 +11,13 @@ namespace DdoddoPDF.App;
 public enum ZoomMode { Custom, FitWidth, FitPage }
 
 /// <summary>
-/// 연속 스크롤 페이지 보기. 전체 높이는 쪽 크기로 미리 계산하고, 보이는 쪽(+앞뒤 1쪽)만 화면 요소와 비트맵을 만든다.
+/// 연속 스크롤 페이지 보기. 전체 높이는 쪽 크기로 미리 계산하고, 보이는 줄(+앞뒤 1줄)만 화면 요소와 비트맵을 만든다.
+/// 한 줄에는 쪽 하나, 두 쪽 보기에서는 쪽 둘이 놓인다(<see cref="SpreadLayout"/>).
 /// </summary>
 public sealed partial class PagesView : ScrollViewer
 {
     private const double Margin_ = 16, Gap = 12;
+    private const double SpreadGap = 8;       // 두 쪽 사이(책등) 간격. 확대해도 같다
     private const int MaxPixelSide = 8000;     // P0 상한. 넘으면 타일 그리기 도입 예정
     public const double MinZoom = 0.1, MaxZoom = 8.0;
 
@@ -55,6 +57,9 @@ public sealed partial class PagesView : ScrollViewer
     private double _anchorFrac;
     private PdfDocument? _doc;
     private double[] _tops = [];               // 각 쪽 위쪽 위치(DIP)
+    private double[] _rowTops = [], _rowHeights = [];
+    private SpreadLayout _layout;              // 지금 배치에 쓴 짝짓기(배치를 다시 할 때만 바뀐다)
+    private bool _twoPage, _showCover = true;
     private double _zoom = 1.0;
     private int _currentPage = -1;
     private int _gotoPage = -1;                 // 직접 이동한 쪽. 그 위치에 있는 동안은 지금 쪽으로 친다
@@ -72,6 +77,7 @@ public sealed partial class PagesView : ScrollViewer
         Content = _canvas;
         InitTextMouse();
         InitAnnotations();
+        InitRegionCapture();
         _renderTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => { _renderTimer!.Stop(); RequestRenders(); }, Dispatcher);
         _renderTimer.Stop();
         ScrollChanged += (_, e) =>
@@ -112,6 +118,7 @@ public sealed partial class PagesView : ScrollViewer
     {
         int r = PageRotation.Normalize(quarterTurns);
         if (r == _rotation) return;
+        CancelRegionCapture();
         _rotation = r;
         _cache.Clear();
         foreach (var s in _slots.Values)
@@ -138,8 +145,57 @@ public sealed partial class PagesView : ScrollViewer
     public double Zoom => _zoom;
     public ZoomMode Mode { get; private set; } = ZoomMode.FitWidth;
 
+    // ---------- 두 쪽 보기 ----------
+
+    public bool TwoPage => _twoPage;
+    public bool ShowCover => _showCover;
+
+    /// <summary>두 쪽 보기와 표지 따로 두기. 바꾸면 보던 쪽이 있는 줄로 옮긴다.</summary>
+    public void SetSpread(bool twoPage, bool showCover)
+    {
+        if (twoPage == _twoPage && showCover == _showCover) return;
+        bool moves = twoPage || _twoPage;        // 한 쪽 보기에서 표지 선택만 바꾸면 화면은 그대로다
+        int page = _currentPage;
+        _twoPage = twoPage;
+        _showCover = showCover;
+        if (!moves || _doc == null) return;
+        CancelRegionCapture();
+        _gotoPage = -1;
+        if (Mode != ZoomMode.Custom) ApplyFit(keepAnchor: true); else Relayout(keepAnchor: true);
+        FlushLayout();
+        if (page >= 0) GoToPage(page);
+    }
+
+    /// <summary>지금 줄에 놓인 첫 쪽과 쪽 수(0부터). 문서가 없으면 쪽 수 0.</summary>
+    public (int First, int Count) CurrentRow
+    {
+        get
+        {
+            if (_doc == null || _layout.PageCount == 0) return (0, 0);
+            int row = _layout.RowOf(Math.Max(0, _currentPage));
+            return (_layout.FirstPage(row), _layout.PagesInRow(row));
+        }
+    }
+
+    public bool CanStep(int direction)
+    {
+        if (_doc == null || _layout.PageCount == 0 || _currentPage < 0) return false;
+        int row = _layout.RowOf(_currentPage) + Math.Sign(direction);
+        return row >= 0 && row < _layout.RowCount;
+    }
+
+    /// <summary>이전·다음 쪽. 두 쪽 보기에서는 한 줄(펼침)씩 넘긴다.</summary>
+    public void StepPage(int direction)
+    {
+        if (_doc == null || _layout.PageCount == 0) return;
+        if (!_twoPage) { GoToPage(_currentPage + direction); return; }
+        int row = Math.Clamp(_layout.RowOf(Math.Max(0, _currentPage)) + direction, 0, _layout.RowCount - 1);
+        GoToPage(_layout.FirstPage(row));
+    }
+
     public void SetDocument(PdfDocument? doc)
     {
+        CancelRegionCapture();
         _doc = doc;
         _cache.Clear();
         PixelBufferPool.Clear();
@@ -175,13 +231,28 @@ public sealed partial class PagesView : ScrollViewer
     private void ApplyFit(bool keepAnchor)
     {
         if (_doc == null || _doc.PageCount == 0 || ViewportWidth <= 0) { Relayout(keepAnchor); return; }
-        var (pw, ph) = Dim(Math.Max(0, _currentPage));
+        var (pw, ph, gap) = FitSize(Math.Max(0, _currentPage));
         double w = pw * 96 / 72, h = ph * 96 / 72;
-        double availW = Math.Max(50, ViewportWidth - 2 * Margin_ - 2);
+        double availW = Math.Max(50, ViewportWidth - 2 * Margin_ - 2 - gap);
         double availH = Math.Max(50, ViewportHeight - 2 * Margin_);
-        // 지금 보고 있는 쪽 기준. 가로 쪽이 섞여 있으면 그 쪽만 넘치고 가로 스크롤이 생긴다.
+        // 지금 보고 있는 줄 기준. 가로 쪽이 섞여 있으면 그 쪽만 넘치고 가로 스크롤이 생긴다.
         double z = Mode == ZoomMode.FitWidth ? availW / w : Math.Min(availW / w, availH / h);
         SetZoomCore(Math.Clamp(z, MinZoom, MaxZoom), keepAnchor);
+    }
+
+    /// <summary>
+    /// 맞춤 확대의 기준 크기(포인트)와 확대하지 않는 간격(DIP). 두 쪽 보기에서 혼자인 쪽(표지·마지막 쪽)은
+    /// 두 쪽 너비로 친다. 그래야 표지에서 맞춘 확대가 다음 펼침에서 넘치지 않는다.
+    /// </summary>
+    private (double W, double H, double Gap) FitSize(int page)
+    {
+        var spread = new SpreadLayout(_doc!.PageCount, _twoPage, _showCover);
+        int row = spread.RowOf(page);
+        var (w, h) = Dim(spread.FirstPage(row));
+        if (!_twoPage || _doc.PageCount < 2) return (w, h, 0);
+        if (spread.PagesInRow(row) < 2) return (w * 2, h, SpreadGap);
+        var (w2, h2) = Dim(spread.LastPage(row));
+        return (w + w2, Math.Max(h, h2), SpreadGap);
     }
 
     private void SetZoomCore(double zoom, bool keepAnchor)
@@ -222,30 +293,40 @@ public sealed partial class PagesView : ScrollViewer
     private void Relayout(bool keepAnchor)
     {
         if (_doc == null) { _canvas.Width = _canvas.Height = 0; _hasAnchor = false; return; }
+        if (_drag == Drag.Region) EndDrag();      // 배치가 바뀌면 끌던 네모의 좌표가 어긋난다. 다시 끌게 한다
 
-        // 기준점: 화면 맨 위에 걸친 쪽과 그 쪽 안의 비율. 마무리 전에 또 바뀌면 처음 잡은 기준점을 그대로 쓴다.
+        // 기준점: 화면 맨 위에 걸친 줄의 첫 쪽과 그 줄 안의 비율. 마무리 전에 또 바뀌면 처음 잡은 기준점을 그대로 쓴다.
         if (!keepAnchor) _hasAnchor = false;
         else if (!_layoutQueued)
         {
             _hasAnchor = false;
             if (_tops.Length == _doc.PageCount && _tops.Length > 0)
             {
-                _anchorPage = PageAt(VerticalOffset);
-                double bottom = _anchorPage + 1 < _tops.Length ? _tops[_anchorPage + 1] - Gap : _canvas.Height - Margin_;
-                double h = bottom - _tops[_anchorPage];   // 바뀌기 전 높이
-                _anchorFrac = h > 0 ? (VerticalOffset - _tops[_anchorPage]) / h : 0;
+                int row = RowAt(VerticalOffset);
+                _anchorPage = _layout.FirstPage(row);
+                double h = _rowHeights[row];              // 바뀌기 전 높이
+                _anchorFrac = h > 0 ? (VerticalOffset - _rowTops[row]) / h : 0;
                 _hasAnchor = true;
             }
         }
 
         int n = _doc.PageCount;
+        _layout = new SpreadLayout(n, _twoPage, _showCover);
+        int rows = _layout.RowCount;
         _tops = new double[n];
+        _rowTops = new double[rows];
+        _rowHeights = new double[rows];
         double y = Margin_, maxW = 0;
-        for (int i = 0; i < n; i++)
+        for (int r = 0; r < rows; r++)
         {
-            _tops[i] = y;
-            y += PageH(i) + Gap;
-            maxW = Math.Max(maxW, PageW(i));
+            int first = _layout.FirstPage(r), last = _layout.LastPage(r);
+            double rowHeight = 0;
+            for (int i = first; i <= last; i++) rowHeight = Math.Max(rowHeight, PageH(i));
+            _rowTops[r] = y;
+            _rowHeights[r] = rowHeight;
+            for (int i = first; i <= last; i++) _tops[i] = y + (rowHeight - PageH(i)) / 2;   // 낮은 쪽은 줄 가운데
+            maxW = Math.Max(maxW, RowWidth(r));
+            y += rowHeight + Gap;
         }
         _canvas.Height = n > 0 ? y - Gap + Margin_ : 0;
         _canvas.Width = Math.Max(maxW + 2 * Margin_, Math.Max(0, ViewportWidth - 1));
@@ -265,7 +346,10 @@ public sealed partial class PagesView : ScrollViewer
         _layoutQueued = false;
         if (_doc == null || _tops.Length == 0) return;
         if (_hasAnchor && _anchorPage < _tops.Length)
-            ScrollToVerticalOffset(_tops[_anchorPage] + _anchorFrac * PageH(_anchorPage));
+        {
+            int row = _layout.RowOf(_anchorPage);
+            ScrollToVerticalOffset(_rowTops[row] + _anchorFrac * _rowHeights[row]);
+        }
         _hasAnchor = false;
         UpdateVisible();
     }
@@ -289,29 +373,53 @@ public sealed partial class PagesView : ScrollViewer
         var (ax, ay) = PageRotation.ToDisplay(_rotation, pw, ph, 1, 0);
         var (bx, by) = PageRotation.ToDisplay(_rotation, pw, ph, 0, 1);
         s.Overlay.RenderTransform = new MatrixTransform(new Matrix((ax - ox) * k, (ay - oy) * k, (bx - ox) * k, (by - oy) * k, ox * k, oy * k));
-        // 화면 너비 안에 들어가는 쪽은 화면 가운데, 넘치는 쪽은 왼쪽 여백부터(가로 스크롤)
-        double viewW = Math.Max(ViewportWidth, w + 2 * Margin_);
-        Canvas.SetLeft(s.Frame, (viewW - w) / 2);
+        Canvas.SetLeft(s.Frame, PageLeft(i));
         Canvas.SetTop(s.Frame, _tops[i]);
     }
 
-    /// <summary>세로 위치 y 에 있는 쪽(사이 간격이면 아래 쪽).</summary>
-    private int PageAt(double y)
+    private double RowWidth(int row)
     {
-        int lo = 0, hi = _tops.Length - 1;
+        int first = _layout.FirstPage(row), last = _layout.LastPage(row);
+        double w = PageW(first);
+        for (int i = first + 1; i <= last; i++) w += SpreadGap + PageW(i);
+        return w;
+    }
+
+    /// <summary>쪽의 왼쪽 위치(DIP). 화면 너비 안에 들어가는 줄은 화면 가운데, 넘치는 줄은 왼쪽 여백부터(가로 스크롤).</summary>
+    private double PageLeft(int i)
+    {
+        int row = _layout.RowOf(i);
+        double rowW = RowWidth(row);
+        double left = (Math.Max(ViewportWidth, rowW + 2 * Margin_) - rowW) / 2;
+        for (int p = _layout.FirstPage(row); p < i; p++) left += PageW(p) + SpreadGap;
+        return left;
+    }
+
+    /// <summary>세로 위치 y 에 있는 줄(사이 간격이면 아래 줄).</summary>
+    private int RowAt(double y)
+    {
+        int lo = 0, hi = _rowTops.Length - 1;
         while (lo < hi)
         {
             int mid = (lo + hi + 1) / 2;
-            if (_tops[mid] <= y + Gap) lo = mid; else hi = mid - 1;
+            if (_rowTops[mid] <= y + Gap) lo = mid; else hi = mid - 1;
         }
         return lo;
+    }
+
+    /// <summary>화면 위치에 있는 쪽. 두 쪽 줄에서는 책등을 기준으로 왼쪽·오른쪽을 고른다.</summary>
+    private int PageAtPoint(Point onCanvas)
+    {
+        int row = RowAt(onCanvas.Y);
+        int first = _layout.FirstPage(row), last = _layout.LastPage(row);
+        return last > first && onCanvas.X >= PageLeft(last) - SpreadGap / 2 ? last : first;
     }
 
     private void UpdateVisible()
     {
         if (_doc == null || _tops.Length == 0) return;
-        int first = PageAt(VerticalOffset), last = PageAt(VerticalOffset + ViewportHeight);
-        int keepFrom = Math.Max(0, first - 1), keepTo = Math.Min(_tops.Length - 1, last + 1);
+        int firstRow = RowAt(VerticalOffset), lastRow = RowAt(VerticalOffset + ViewportHeight);
+        int keepFrom = _layout.FirstPage(firstRow - 1), keepTo = _layout.LastPage(Math.Min(_layout.RowCount - 1, lastRow + 1));
 
         foreach (var i in _slots.Keys.Where(k => k < keepFrom || k > keepTo).ToList())
         {
@@ -347,7 +455,7 @@ public sealed partial class PagesView : ScrollViewer
         if (added) { RequestRenders(); LoadVisibleText(); LoadVisibleLinks(); }
 
         if (_gotoPage >= 0 && Math.Abs(VerticalOffset - _gotoOffset) > 1) _gotoPage = -1;
-        int cur = _gotoPage >= 0 ? _gotoPage : PageAt(VerticalOffset + ViewportHeight / 3);
+        int cur = _gotoPage >= 0 ? _gotoPage : _layout.FirstPage(RowAt(VerticalOffset + ViewportHeight / 3));
         if (cur != _currentPage) { _currentPage = cur; CurrentPageChanged?.Invoke(this, EventArgs.Empty); }
     }
 
@@ -450,7 +558,7 @@ public sealed partial class PagesView : ScrollViewer
         index = Math.Clamp(index, 0, _tops.Length - 1);
         _gotoPage = -1;
         FlushLayout();                           // 미뤄 둔 배치가 있으면 먼저 마무리해야 이동 위치가 맞다
-        ScrollToVerticalOffset(_tops[index] - Margin_ / 2);
+        ScrollToVerticalOffset(_rowTops[_layout.RowOf(index)] - Margin_ / 2);
         UpdateLayout();
         _gotoPage = index;
         _gotoOffset = VerticalOffset;

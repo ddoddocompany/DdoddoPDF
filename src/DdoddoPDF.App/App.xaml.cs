@@ -27,7 +27,10 @@ public partial class App : Application
         }
         CaptureOutputPath = output;
         CaptureDocumentPath = document;
-        Settings = IsCapturing ? new AppSettings { Theme = AppThemeMode.Dark } : SettingsStore.Load();
+        // 화면 점검용: 촬영할 때만 테마(light·dark)와 장면을 환경 변수로 고를 수 있다. 평소 실행에는 쓰지 않는다.
+        var captureTheme = string.Equals(Environment.GetEnvironmentVariable("DDODDOPDF_CAPTURE_THEME"), "light", StringComparison.OrdinalIgnoreCase)
+            ? AppThemeMode.Light : AppThemeMode.Dark;
+        Settings = IsCapturing ? new AppSettings { Theme = captureTheme } : SettingsStore.Load();
         ThemeManager.Initialize(Settings.Theme);
         var window = new MainWindow();
         if (IsCapturing)

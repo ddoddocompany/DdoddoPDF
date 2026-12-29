@@ -31,7 +31,7 @@ public sealed partial class PagesView
     private IReadOnlyList<SearchMatch> _matches = [];
     private SearchMatch? _currentMatch;
 
-    private enum Drag { None, Select, Pan }
+    private enum Drag { None, Select, Pan, Region }
     private Drag _drag;
     private Point _dragStart, _dragOffset;
     private bool _moved;
@@ -45,7 +45,7 @@ public sealed partial class PagesView
         _canvas.MouseLeftButtonDown += OnDown;
         _canvas.MouseDown += (_, e) =>
         {
-            if (e.ChangedButton != MouseButton.Middle) return;
+            if (e.ChangedButton != MouseButton.Middle || _drag == Drag.Region) return;
             StartDrag(Drag.Pan, e);
             e.Handled = true;
         };
@@ -53,6 +53,12 @@ public sealed partial class PagesView
         _canvas.MouseUp += (_, e) =>
         {
             if (_drag == Drag.None) return;
+            if (_drag == Drag.Region)
+            {
+                if (e.ChangedButton == MouseButton.Left) FinishRegionDrag(e.GetPosition(_canvas));
+                e.Handled = true;
+                return;
+            }
             bool click = !_moved && e.ChangedButton == MouseButton.Left;
             EndDrag();
             e.Handled = true;
@@ -106,7 +112,7 @@ public sealed partial class PagesView
         page = -1;
         pt = default;
         if (_doc == null || _tops.Length == 0) return false;
-        int i = PageAt(onCanvas.Y);
+        int i = PageAtPoint(onCanvas);
         if (!_slots.TryGetValue(i, out var s)) return false;
         double x = onCanvas.X - Canvas.GetLeft(s.Frame), y = onCanvas.Y - _tops[i];
         if (!nearest && (x < 0 || y < 0 || x > PageW(i) || y > PageH(i))) return false;
@@ -164,6 +170,12 @@ public sealed partial class PagesView
     {
         Focus();
         HideMemoTip();
+        if (IsRegionCapturing)
+        {
+            StartRegionDrag(e);
+            e.Handled = true;
+            return;
+        }
         var hit = CharAt(e.GetPosition(_canvas), nearest: false);
         _pressLink = LinkAt(e.GetPosition(_canvas));
         ClearSelection();
@@ -183,7 +195,7 @@ public sealed partial class PagesView
         _dragStart = e.GetPosition(this);
         _dragOffset = new Point(HorizontalOffset, VerticalOffset);
         _canvas.CaptureMouse();
-        if (kind == Drag.Select)
+        if (kind is Drag.Select or Drag.Region)
         {
             _autoScroll ??= new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Input, (_, _) => AutoScroll(), Dispatcher);
             _autoScroll.Start();
@@ -195,16 +207,19 @@ public sealed partial class PagesView
         if (_drag == Drag.None) return;
         // 글자를 누르기만 했으면 아무것도 고르지 않는다.
         if (_drag == Drag.Select && !_moved) _anchor = null;
+        if (_drag == Drag.Region) HideRegionBox();
         _drag = Drag.None;
         _autoScroll?.Stop();
         _canvas.ReleaseMouseCapture();
-        _canvas.Cursor = null;
+        _canvas.Cursor = IsRegionCapturing ? Cursors.Cross : null;
     }
 
     private void OnMove(object sender, MouseEventArgs e)
     {
+        if (_drag == Drag.Region) { UpdateRegionBox(e.GetPosition(_canvas)); return; }
         if (_drag == Drag.None)
         {
+            if (IsRegionCapturing) { _canvas.Cursor = Cursors.Cross; return; }
             var pos = e.GetPosition(_canvas);
             _canvas.Cursor = LinkAt(pos) != null ? Cursors.Hand
                 : CharAt(pos, nearest: false) != null ? Cursors.IBeam : null;
@@ -227,13 +242,14 @@ public sealed partial class PagesView
     // 화면 위아래 끝을 넘겨 끌면 따라 스크롤한다.
     private void AutoScroll()
     {
-        if (_drag != Drag.Select || !_moved) return;
+        if (_drag != Drag.Region && (_drag != Drag.Select || !_moved)) return;
         var p = Mouse.GetPosition(this);
         double over = p.Y < 0 ? p.Y : p.Y > ViewportHeight ? p.Y - ViewportHeight : 0;
         if (over == 0) return;
         ScrollToVerticalOffset(VerticalOffset + Math.Clamp(over, -80, 80));
         UpdateLayout();
-        ExtendSelection(Mouse.GetPosition(_canvas));
+        if (_drag == Drag.Region) UpdateRegionBox(Mouse.GetPosition(_canvas));
+        else ExtendSelection(Mouse.GetPosition(_canvas));
     }
 
     private void ExtendSelection(Point onCanvas)
@@ -327,8 +343,7 @@ public sealed partial class PagesView
         double top = _tops[match.PageIndex] + r.Y * k, bottom = top + r.Height * k;
         if (top < VerticalOffset + 50 || bottom > VerticalOffset + ViewportHeight - 10)   // 위쪽은 찾기 막대 자리
             ScrollToVerticalOffset(top - ViewportHeight / 3);
-        double pageW = PageW(match.PageIndex);
-        double left = (Math.Max(ViewportWidth, pageW + 2 * Margin_) - pageW) / 2 + r.X * k, right = left + r.Width * k;
+        double left = PageLeft(match.PageIndex) + r.X * k, right = left + r.Width * k;
         if (left < HorizontalOffset || right > HorizontalOffset + ViewportWidth)
             ScrollToHorizontalOffset(left - ViewportWidth / 3);
         UpdateLayout();

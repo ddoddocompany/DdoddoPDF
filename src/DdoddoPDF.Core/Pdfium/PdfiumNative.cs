@@ -53,6 +53,10 @@ internal static unsafe partial class PdfiumNative
         public float Left, Top, Right, Bottom;
     }
 
+    // 문서 정보. tag 는 0으로 끝나는 ASCII, 결과는 UTF-16LE 이고 길이는 끝의 0 문자를 포함한 바이트 수.
+    [LibraryImport(Lib)] public static partial CULong FPDF_GetMetaText(nint doc, byte* tag, void* buffer, CULong bufferBytes);
+    [LibraryImport(Lib)] public static partial int FPDF_GetFileVersion(nint doc, int* fileVersion);
+
     // 글자
     [LibraryImport(Lib)] public static partial nint FPDFText_LoadPage(nint page);
     [LibraryImport(Lib)] public static partial void FPDFText_ClosePage(nint textPage);

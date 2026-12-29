@@ -12,7 +12,9 @@ public enum DefaultZoomMode
 public enum DefaultViewMode
 {
     Continuous,
-    SinglePage
+    SinglePage,
+    /// <summary>두 쪽 나란히(연속 스크롤).</summary>
+    TwoPage
 }
 
 /// <summary>Application preferences persisted for the current user.</summary>
@@ -22,6 +24,8 @@ public sealed record AppSettings
     public bool RememberLastPage { get; init; } = true;
     public DefaultZoomMode DefaultZoom { get; init; } = DefaultZoomMode.FitWidth;
     public DefaultViewMode DefaultView { get; init; } = DefaultViewMode.Continuous;
+    /// <summary>두 쪽 보기에서 첫 쪽(표지)을 따로 둔다.</summary>
+    public bool TwoPageShowCover { get; init; } = true;
     public IReadOnlyList<string> LastOpenFiles { get; init; } = Array.Empty<string>();
     public double SidePanelWidth { get; init; } = 160.0;
     public AppThemeMode Theme { get; init; } = AppThemeMode.System;
@@ -63,6 +67,7 @@ public sealed class AppSettingsStore
                 RememberLastPage = ReadBoolean(root, nameof(AppSettings.RememberLastPage), defaults.RememberLastPage),
                 DefaultZoom = ReadEnum(root, nameof(AppSettings.DefaultZoom), defaults.DefaultZoom),
                 DefaultView = ReadEnum(root, nameof(AppSettings.DefaultView), defaults.DefaultView),
+                TwoPageShowCover = ReadBoolean(root, nameof(AppSettings.TwoPageShowCover), defaults.TwoPageShowCover),
                 LastOpenFiles = ReadFiles(root),
                 SidePanelWidth = NormalizeWidth(ReadDouble(root, nameof(AppSettings.SidePanelWidth), defaults.SidePanelWidth)),
                 Theme = ReadEnum(root, nameof(AppSettings.Theme), defaults.Theme)

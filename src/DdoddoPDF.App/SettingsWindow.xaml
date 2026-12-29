@@ -27,6 +27,18 @@
 
         <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
             <StackPanel>
+                <TextBlock Text="쪽 보기" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <WrapPanel>
+                    <RadioButton x:Name="ViewOneRadio" GroupName="View" Content="한 쪽씩 이어 보기" Margin="0,0,16,0"/>
+                    <RadioButton x:Name="ViewTwoRadio" GroupName="View" Content="두 쪽 나란히 보기"/>
+                </WrapPanel>
+                <CheckBox x:Name="CoverBox" Content="두 쪽 보기에서 첫 쪽(표지)은 따로 보기" Margin="0,8,0,0"
+                          IsEnabled="{Binding IsChecked, ElementName=ViewTwoRadio}"/>
+            </StackPanel>
+        </Border>
+
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+            <StackPanel>
                 <TextBlock Text="화면 색" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <WrapPanel>
                     <RadioButton x:Name="ThemeSystemRadio" GroupName="Theme" Content="윈도우 설정 따르기" Margin="0,0,16,0"/>

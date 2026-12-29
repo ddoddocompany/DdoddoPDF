@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using DdoddoPDF.Core;
 
 namespace DdoddoPDF.App;
 
@@ -15,7 +16,9 @@ public partial class MainWindow
         int exitCode = 1;
         try
         {
+            string scene = Environment.GetEnvironmentVariable("DDODDOPDF_CAPTURE_SCENE") ?? "";
             ShowTab(null);
+            if (scene is "two" or "menu") Pages.SetSpread(true, true);
             if (documentPath != null)
             {
                 await OpenFileAsync(documentPath);
@@ -23,7 +26,7 @@ public partial class MainWindow
                 await ShowOutlineForCaptureAsync();
             }
             await WaitForRenderAsync();
-            SaveScreenshot(outputPath);
+            await CaptureSceneAsync(scene, outputPath);
             exitCode = 0;
         }
         catch (Exception ex)
@@ -59,10 +62,79 @@ public partial class MainWindow
         await Dispatcher.InvokeAsync(UpdateLayout, DispatcherPriority.ApplicationIdle);
     }
 
-    private void SaveScreenshot(string outputPath)
+    /// <summary>장면마다 화면을 만들어 저장한다. 빈 문자열이면 지금 창 그대로.</summary>
+    private async Task CaptureSceneAsync(string scene, string outputPath)
     {
-        // 창의 첫 자식은 바탕색까지 칠한 안쪽 영역이다. 창 자체를 그리면 테두리 자리가 빈다.
-        var root = (FrameworkElement)VisualTreeHelper.GetChild(this, 0);
+        switch (scene)
+        {
+            case "two":
+                Pages.GoToPage(1);
+                await WaitForRenderAsync();
+                break;
+            case "bookmarks" when _tabs.Active is { } tab:
+                tab.Bookmarks = PdfBookmarkStore.Normalize(
+                [
+                    PdfBookmark.Create(0),
+                    PdfBookmark.Create(1, "시험에 나오는 부분: 표와 그림을 다시 확인하기 (긴 메모 줄바꿈 확인)"),
+                    PdfBookmark.Create(2, "참고 문헌"),
+                ]);
+                SidePanel.SelectedItem = BookmarksTab;
+                RefreshBookmarks();
+                await WaitForRenderAsync();
+                break;
+            case "region":
+                ToggleRegionCapture();
+                Pages.ShowRegionBox(new Rect(120, 90, 360, 220));
+                Toast.Show("고른 부분을 그림으로 복사했어요", true);
+                await Task.Delay(600);
+                break;
+            case "info":
+                if (await CreateDocumentInfoWindowAsync() is { } info) await SaveWindowAsync(info, outputPath);
+                return;
+            case "settings":
+                await SaveWindowAsync(new SettingsWindow { Owner = this }, outputPath);
+                return;
+            case "help":
+                await SaveWindowAsync(new HelpWindow { Owner = this }, outputPath);
+                return;
+            case "menu":
+                SaveMenu(BuildViewMenu(), outputPath);
+                SaveMenu(BuildToolsMenu(), Path.ChangeExtension(outputPath, ".tools.png"));
+                return;
+        }
+        SaveScreenshot(outputPath);
+    }
+
+    /// <summary>대화 창을 화면 밖에 띄워 촬영하고 닫는다.</summary>
+    private async Task SaveWindowAsync(Window window, string outputPath)
+    {
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = window.Top = -32000;
+        window.ShowActivated = false;
+        window.Show();
+        try
+        {
+            await Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            await Task.Delay(300);
+            SaveElement((FrameworkElement)VisualTreeHelper.GetChild(window, 0), outputPath);
+        }
+        finally { window.Close(); }
+    }
+
+    // 메뉴는 열지 않고(열면 사용자 화면에 나타난다) 크기를 잡아 그대로 그린다.
+    private void SaveMenu(ContextMenu menu, string outputPath)
+    {
+        menu.Measure(new Size(600, 600));
+        menu.Arrange(new Rect(menu.DesiredSize));
+        menu.UpdateLayout();
+        SaveElement(menu, outputPath);
+    }
+
+    // 창의 첫 자식은 바탕색까지 칠한 안쪽 영역이다. 창 자체를 그리면 테두리 자리가 빈다.
+    private void SaveScreenshot(string outputPath) => SaveElement((FrameworkElement)VisualTreeHelper.GetChild(this, 0), outputPath);
+
+    private void SaveElement(FrameworkElement root, string outputPath)
+    {
         var dpi = VisualTreeHelper.GetDpi(this);
         var bitmap = new RenderTargetBitmap(
             (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY),

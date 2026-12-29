@@ -70,6 +70,7 @@ public partial class MainWindow
     private void StartPresentation()
     {
         if (_doc == null || _doc.PageCount == 0 || _presenting) return;
+        Pages.CancelRegionCapture();
         _presenting = true;
         _presentFromFullScreen = _fullScreen;
         if (!_fullScreen) SetFullScreen(true);
