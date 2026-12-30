@@ -64,6 +64,8 @@ public partial class MainWindow
         menu.Items.Add(ForPdf(MenuAction("이 쪽을 그림으로 저장…", "Ctrl+Shift+S", async () => await SavePageImageAsync())));
         menu.Items.Add(ForPdf(MenuAction("영역을 골라 복사", "Ctrl+Shift+C", ToggleRegionCapture)));
         menu.Items.Add(ForPdf(MenuAction(IsBookmarked(Pages.CurrentPage) ? "이 쪽 책갈피 빼기" : "이 쪽에 책갈피 꽂기", "Ctrl+B", ToggleBookmark)));
+        menu.Items.Add(ForPdf(MenuAction("AI 요약 패널", "Ctrl+Shift+A", ToggleAiPanel)));
+        menu.Items.Add(MenuAction("AI 요약 설정·플랜…", "", ShowProPlan));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuAction("Word 문서를 PDF로 열기…", "", async () => await PickAndOpenAsync(wordOnly: true)));
         menu.Items.Add(CheckItem("PDF 인쇄 받기 (자동 열기)", App.Settings.PrintWatchEnabled, TogglePrintWatch));

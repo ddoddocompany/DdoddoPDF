@@ -62,6 +62,7 @@ public partial class MainWindow
         ToolBarPanel.Visibility = chrome;
         if (on) { Pages.Tool = EditTool.None; EditBar.Visibility = Visibility.Collapsed; }
         StatusBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        UpdateAiPanel();
         ShowPanel(_panelWanted);                   // 전체 화면이면 패널을 접고, 돌아오면 원래대로
         FocusContent();
     }

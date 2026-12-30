@@ -21,6 +21,7 @@ internal sealed class DocTab
     public int Rotation;
     public IReadOnlyList<OutlineNode> Outline { get; set; } = [];
     public PageMarks Marks { get; set; } = PageMarks.Empty;
+    public AiTabState Ai { get; } = new();
     public EditHistory<PageMarks> History { get; } = new();
     /// <summary>Word 문서를 바꿔 연 탭이면 원래 Word 파일. 최근 파일·다시 열기에는 이 경로를 남긴다.</summary>
     public string? SourcePath { get; init; }
@@ -208,6 +209,7 @@ public partial class MainWindow
         MdHost.Visibility = md ? Visibility.Visible : Visibility.Collapsed;
         foreach (var other in _tabs.Items)
             if (other.Viewer != null) other.Viewer.Visibility = ReferenceEquals(other, tab) ? Visibility.Visible : Visibility.Collapsed;
+        UpdateAiPanel();
         ShowOutline(tab?.Outline ?? []);
         if (tab != null && tab.OutlineTabSelected && tab.Outline.Count > 0) SidePanel.SelectedItem = OutlineTab;
         Title = tab == null ? "또또PDF리더" : $"{tab.Name} - 또또PDF리더";
@@ -251,6 +253,7 @@ public partial class MainWindow
         bool wasActive = ReferenceEquals(tab, _tabs.Active);
         if (wasActive) SaveActiveState();
         TryRecord(tab.RecordPath, tab.Page + 1);
+        CancelAi(tab);
         _tabs.Close(tab);
         if (wasActive) ShowTab(_tabs.Active);   // 화면에서 문서를 뗀 뒤에 해제한다.
         else RebuildTabStrip();
@@ -282,7 +285,7 @@ public partial class MainWindow
         App.TrySaveSettings(App.Settings with { LastOpenFiles = _tabs.Items.Select(t => t.RecordPath).ToArray() });
         Thumbs.SetDocument(null);
         Pages.SetDocument(null);
-        foreach (var t in _tabs.Items) t.Doc?.Dispose();
+        foreach (var t in _tabs.Items) { CancelAi(t); t.Doc?.Dispose(); }
     }
 
     // ---------- 탭 막대 ----------

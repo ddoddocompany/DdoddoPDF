@@ -3,11 +3,9 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using System.Xml.Linq;
 using DdoddoPDF.Core;
 using DdoddoPDF.Tests;
 
@@ -31,10 +29,8 @@ public sealed class Release040UiSmokeTests
         if (!File.Exists(sample))
             sample = SamplePdf.WriteTemp(SamplePdf.CreateText("first page", "second page"));
 
-        WpfTestHost.RunSta(() =>
+        WpfAppHost.Run(() =>
         {
-            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.Resources = AppResources();
             var doc = Wait(PdfDocument.OpenAsync(RenderQueue.Shared, sample));
             var large = Wait(PdfDocument.OpenAsync(RenderQueue.Shared,
                 SamplePdf.WriteTemp(SamplePdf.Create(Enumerable.Repeat((595, 842), 500).ToArray()), "큰 문서.pdf")));
@@ -266,32 +262,4 @@ public sealed class Release040UiSmokeTests
 
     private static T Wait<T>(Task<T> task) => task.ConfigureAwait(false).GetAwaiter().GetResult();
 
-    /// <summary>App.xaml 의 리소스만 읽는다(App 을 만들면 시작 처리가 돌아 창이 뜬다).</summary>
-    private static ResourceDictionary AppResources()
-    {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        string? file = null;
-        foreach (string start in new[] { Environment.CurrentDirectory, root.FullName, SourceDirectory() })
-        {
-            for (var d = new DirectoryInfo(start); d != null && file == null; d = d.Parent)
-            {
-                string candidate = Path.Combine(d.FullName, "src", "DdoddoPDF.App", "App.xaml");
-                if (File.Exists(candidate)) file = candidate;
-            }
-            if (file != null) break;
-        }
-        Assert.NotNull(file);
-
-        XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-        var dictionary = XDocument.Load(file!).Root!.Element(ui + "Application.Resources")!.Element(ui + "ResourceDictionary")!;
-        dictionary.Element(ui + "ResourceDictionary.MergedDictionaries")?.Remove();
-        dictionary.SetAttributeValue(XNamespace.Xmlns + "x", "http://schemas.microsoft.com/winfx/2006/xaml");
-
-        var baseUri = new Uri("pack://application:,,,/DdoddoPDF;component/");
-        var parsed = (ResourceDictionary)XamlReader.Parse(dictionary.ToString(), new ParserContext { BaseUri = baseUri });
-        parsed.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(baseUri, "Controls.xaml") });
-        return parsed;
-    }
-
-    private static string SourceDirectory([System.Runtime.CompilerServices.CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 }

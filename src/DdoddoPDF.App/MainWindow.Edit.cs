@@ -186,7 +186,7 @@ public partial class MainWindow
         {
             await PdfEditExporter.ExportAsync(_queue, tab.Path, target, written, includeHighlights: !overwrite,
                 beforeReplace: overwrite ? () => Dispatcher.InvokeAsync(() => { CloseTab(tab); closed = true; }).Task : null);
-            if (overwrite) _annotationStore.SaveMarks(target, new PageMarks(marks.Annotations, [], []));
+            if (overwrite) AnnotationStore.SaveMarks(target, new PageMarks(marks.Annotations, [], []));
             Toast.Show("PDF 로 저장했어요", true);
             return true;
         }

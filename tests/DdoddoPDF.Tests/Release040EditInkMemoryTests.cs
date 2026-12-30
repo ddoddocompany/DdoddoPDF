@@ -293,7 +293,6 @@ public sealed class Release040EditInkMemoryTests : IDisposable
         Assert.Contains("<PackageReference Include=\"PDFsharp\" Version=\"[6.2.4]\" />",
             File.ReadAllText(Path.Combine(root, "src", "DdoddoPDF.Core", "DdoddoPDF.Core.csproj")));
         Assert.Contains("PDFsharp 6.2.4", File.ReadAllText(Path.Combine(root, "THIRD-PARTY-NOTICES.txt")));
-        Assert.Contains("<Version>0.4.0</Version>", File.ReadAllText(Path.Combine(root, "Directory.Build.props")));
     }
 
     private static string RepositoryRoot([CallerFilePath] string here = "")

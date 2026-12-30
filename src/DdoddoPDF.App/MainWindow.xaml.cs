@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         InitAnnotations();
         InitTools();
         InitEdit();
+        InitAi();
         InitMemoryTrim();
         Closed +=(_, _) => { _printWatcher?.Dispose(); ShutdownTabs(); _queue.Dispose(); };
         Loaded += async (_, _) =>
@@ -117,6 +118,8 @@ public partial class MainWindow : Window
         if (_presenting) { HandlePresentKey(e); return; }
         // 영역 캡처 중의 Esc 는 찾기 닫기·전체 화면 끝내기보다 먼저 캡처를 취소한다.
         if (e.Key == Key.Escape && Pages.IsRegionCapturing) { e.Handled = true; Pages.CancelRegionCapture(); return; }
+        if (e.Key == Key.Escape && AiPanelOpen && AiPanel.IsKeyboardFocusWithin) { e.Handled = true; EscapeAiPanel(); return; }
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.A) { e.Handled = true; ToggleAiPanel(); return; }
         if (HandleEditKeys(e)) return;
         if (HandleTextKeys(e)) return;
         if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; ToggleFullScreen(); }
@@ -142,6 +145,7 @@ public partial class MainWindow : Window
         else if (ctrl && (e.Key == Key.D0 || e.Key == Key.NumPad0)) { e.Handled = true; ResetZoomToWidth(); }
         else if (Outline.IsKeyboardFocusWithin && e.Key is Key.Left or Key.Right or Key.Home or Key.End) return;   // 목차 안 이동에 쓴다
         else if (BookmarkList.IsKeyboardFocusWithin && e.Key is Key.Home or Key.End or Key.PageUp or Key.PageDown) return;   // 책갈피 목록 안 이동
+        else if (AiPanel.IsKeyboardFocusWithin && e.Key is Key.Left or Key.Right or Key.Home or Key.End or Key.PageUp or Key.PageDown) return;
         else if (!md && e.OriginalSource is not TextBox && Keyboard.Modifiers == ModifierKeys.None)
         {
             // 쪽 단위 이동(마크다운 화면은 뷰어가 직접 스크롤한다). 편집 칸에 있을 때는 건드리지 않는다.
@@ -187,12 +191,13 @@ public partial class MainWindow : Window
 
     private void ShowPanel(bool show)
     {
-        show &= _doc != null && !_fullScreen;
+        show &= _doc != null && !_fullScreen && !AiCrowdsSidePanel;
         if (!show && PanelColumn.ActualWidth > 0) _panelWidth = PanelColumn.ActualWidth;
         PanelColumn.MinWidth = show ? PanelMinWidth : 0;
         PanelColumn.MaxWidth = show ? PanelMaxWidth : 0;
         PanelColumn.Width = new GridLength(show ? _panelWidth : 0);
         Splitter.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (AiPanelOpen) UpdateAiLayout();
         if (show) Thumbs.SetCurrentPage(Pages.CurrentPage);
     }
 

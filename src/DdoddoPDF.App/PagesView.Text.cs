@@ -93,6 +93,9 @@ public sealed partial class PagesView
         _selectionVersion++;
         _matches = [];
         _currentMatch = null;
+        _citationTimer?.Stop();
+        _citationPage = -1;
+        _citationRects = [];
     }
 
     private async void LoadVisibleText()
@@ -393,6 +396,7 @@ public sealed partial class PagesView
         s.Overlay.Children.Add(s.InkLayer);
         foreach (var m in _matches)
             if (m.PageIndex == page) Add(s.Overlay, m.Rects, ReferenceEquals(m, _currentMatch) ? CurrentMatchBrush : MatchBrush);
+        DrawCitation(s.Overlay, page);
         if (_selectionRects.TryGetValue(page, out var sel)) Add(s.Overlay, sel, SelectionBrush);
         else if (requestSelection && HasSelection && page >= Range().From.Page && page <= Range().To.Page)
             _ = UpdateSelectionRectsAsync();

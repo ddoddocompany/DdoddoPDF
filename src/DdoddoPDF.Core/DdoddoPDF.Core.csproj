@@ -10,6 +10,8 @@
     <PackageReference Include="PDFsharp" Version="[6.2.4]" />
     <!-- Brought in by PDFsharp as 8.0.1, which has known security issues: use a fixed version. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <!-- Windows DPAPI: encrypts the stored API and license keys. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
 
 </Project>

@@ -39,6 +39,27 @@ public sealed unsafe partial class PdfDocument
             return new string(buffer, 0, Math.Clamp(written, 0, buffer.Length)).TrimEnd('\0');
         }));
 
+    /// <summary>한 쪽의 글자 전체. 낮은 우선순위라 많은 쪽을 읽는 동안에도 화면 그리기가 밀리지 않는다.</summary>
+    public Task<string> GetPlainTextAsync(int index)
+        => _queue.Run(() => WithTextPage(index, (_, text) =>
+        {
+            int total = Math.Max(0, PdfiumNative.FPDFText_CountChars(text));
+            if (total == 0) return "";
+            var buffer = new char[total * 2 + 1];
+            int written;
+            fixed (char* p = buffer) written = PdfiumNative.FPDFText_GetText(text, 0, total, p);
+            return new string(buffer, 0, Math.Clamp(written, 0, buffer.Length)).TrimEnd('\0');
+        }), lowPriority: true);
+
+    /// <summary>글자 번호 순서의 유니코드 값. 찾은 위치를 글자 번호로 되돌릴 때 쓴다.</summary>
+    public Task<IReadOnlyList<int>> GetPageCodePointsAsync(int index)
+        => _queue.Run(() => WithTextPage<IReadOnlyList<int>>(index, (_, text) =>
+        {
+            var codes = new int[Math.Max(0, PdfiumNative.FPDFText_CountChars(text))];
+            for (int i = 0; i < codes.Length; i++) codes[i] = (int)Math.Min(int.MaxValue, PdfiumNative.FPDFText_GetUnicode(text, i));
+            return codes;
+        }));
+
     /// <summary>한 쪽에서 찾는다. lowPriority 면 화면을 그리는 일이 없을 때만 실행한다(문서 전체 찾기).</summary>
     public Task<IReadOnlyList<SearchMatch>> FindOnPageAsync(int index, string query, bool matchCase, bool lowPriority = false)
         => _queue.Run(() => WithTextPage<IReadOnlyList<SearchMatch>>(index, (page, text) =>

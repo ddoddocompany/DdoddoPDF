@@ -11,13 +11,13 @@
         <Border x:Name="TabBar" DockPanel.Dock="Top" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,4,4,0">
             <StackPanel x:Name="TabStrip" Orientation="Horizontal"/>
         </Border>
-        <Border x:Name="ToolBarPanel" DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,5">
+        <Border x:Name="ToolBarPanel" DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="6,4">
             <Border.Resources>
                 <Style TargetType="Button" BasedOn="{StaticResource ToolButton}"/>
                 <Style x:Key="ToolSep" TargetType="Rectangle">
                     <Setter Property="Width" Value="1"/>
                     <Setter Property="Height" Value="20"/>
-                    <Setter Property="Margin" Value="6,0"/>
+                    <Setter Property="Margin" Value="4,0"/>
                     <Setter Property="Fill" Value="{DynamicResource Line}"/>
                 </Style>
             </Border.Resources>
@@ -36,7 +36,7 @@
                 <!-- 쪽 이동·확대 단추는 줄이 바뀔 때 갈라지지 않게 묶는다 -->
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="PrevButton" Content="◀" ToolTip="이전 쪽" Click="Prev_Click"/>
-                    <TextBox x:Name="PageBox" Width="54" Margin="2,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
+                    <TextBox x:Name="PageBox" Width="46" Margin="2,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
                              ToolTip="쪽 번호 (Ctrl+G)" KeyDown="PageBox_KeyDown" GotKeyboardFocus="PageBox_GotFocus"/>
                     <TextBlock x:Name="PageCountText" Text="/ 0" VerticalAlignment="Center" Margin="4,0"/>
                     <Button x:Name="NextButton" Content="▶" ToolTip="다음 쪽" Click="Next_Click"/>
@@ -44,7 +44,7 @@
                 <Rectangle Style="{StaticResource ToolSep}"/>
                 <StackPanel Orientation="Horizontal">
                     <Button Content="−" ToolTip="축소 (Ctrl+-)" Click="ZoomOut_Click"/>
-                    <ComboBox x:Name="ZoomBox" Width="108" Margin="2,0" IsEditable="True" VerticalContentAlignment="Center"
+                    <ComboBox x:Name="ZoomBox" Width="94" Margin="2,0" IsEditable="True" VerticalContentAlignment="Center"
                               SelectionChanged="ZoomBox_SelectionChanged" KeyDown="ZoomBox_KeyDown"/>
                     <Button Content="+" ToolTip="확대 (Ctrl++)" Click="ZoomIn_Click"/>
                 </StackPanel>
@@ -56,6 +56,8 @@
                 <Button x:Name="EditButton" Content="펜·편집" ToolTip="손글씨·문구 고치기·글 넣기 (Ctrl+E)" Click="Edit_Click" IsEnabled="False"/>
                 <Button x:Name="ToolsButton" Content="도구 ▾" ToolTip="편집 저장 (Ctrl+S), 문서 정보 (Ctrl+D), Word 열기, PDF 인쇄 받기 등" Click="ToolsMenu_Click"/>
                 <Button x:Name="FindButton" Content="찾기" ToolTip="찾기 (Ctrl+F)" Click="Find_Click"/>
+                <ToggleButton x:Name="AiButton" Style="{StaticResource EditToggle}" Content="AI 요약" ToolTip="AI 요약 패널 (Ctrl+Shift+A)"
+                              Click="AiButton_Click" IsEnabled="False"/>
                 <Button Content="도움말" ToolTip="단축키 안내 (F1)" Click="Help_Click"/>
                 <StackPanel x:Name="PrintProgressPanel" Orientation="Horizontal" Visibility="Collapsed">
                     <TextBlock x:Name="PrintStatus" VerticalAlignment="Center" Margin="10,0,4,0"/>
@@ -110,7 +112,9 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="PanelColumn" Width="0"/>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*" MinWidth="200"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition x:Name="AiColumn" Width="0"/>
             </Grid.ColumnDefinitions>
             <TabControl x:Name="SidePanel" BorderThickness="0" Padding="0">
                 <TabControl.Resources>
@@ -191,6 +195,9 @@
             <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch"
                           Background="{DynamicResource Line}" Visibility="Collapsed"/>
             <local:PagesView x:Name="Pages" Grid.Column="2"/>
+            <GridSplitter x:Name="AiSplitter" Grid.Column="3" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                          Background="{DynamicResource Line}" Visibility="Collapsed"/>
+            <local:AiPanelControl x:Name="AiPanel" Grid.Column="4" Visibility="Collapsed" Focusable="True" FocusVisualStyle="{x:Null}"/>
             <Grid x:Name="MdHost" Grid.Column="2" Visibility="Collapsed"/>
             <Border x:Name="FindBar" Grid.Column="2" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
                     Margin="0,8,24,0" Padding="8,6" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
@@ -223,7 +230,7 @@
                 </DockPanel>
             </Border>
             <local:ToastPill x:Name="Toast" Grid.Column="2" Margin="12,0,12,20"/>
-            <Grid x:Name="EmptyView" Grid.ColumnSpan="3" Background="{DynamicResource Surface}">
+            <Grid x:Name="EmptyView" Grid.ColumnSpan="5" Background="{DynamicResource Surface}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="620" Margin="16,0">
                     <TextBlock Text="PDF·마크다운 파일을 끌어다 놓거나 [파일 열기]를 누르세요" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                     <Button Content="파일 열기" Click="Open_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Padding="26,8" Margin="0,16,0,24"/>

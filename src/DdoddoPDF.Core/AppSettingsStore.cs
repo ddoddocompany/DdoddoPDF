@@ -33,6 +33,13 @@ public sealed record AppSettings
     public bool PrintWatchEnabled { get; init; } = false;
     /// <summary>빈 문자열이면 내 문서의 DdoddoPDF_Print.</summary>
     public string PrintWatchFolder { get; init; } = "";
+    /// <summary>AI 요약에 쓰는 곳: "none", "byok"(내 Gemini 키), "pro"(구독). 키 자체는 여기 두지 않는다.</summary>
+    public string AiModeProvider { get; init; } = "none";
+    public string AiModelId { get; init; } = Ai.ByokGeminiProvider.DefaultModel;
+    /// <summary>빈 문자열이면 프로그램에 든 기본값(<see cref="Ai.AiDefaults"/>)을 쓴다.</summary>
+    public string ProServerUrl { get; init; } = "";
+    public string PaddleCheckoutMonthlyUrl { get; init; } = "";
+    public string PaddleCheckoutAnnualUrl { get; init; } = "";
 }
 
 /// <summary>Loads and atomically saves application preferences.</summary>
@@ -76,7 +83,12 @@ public sealed class AppSettingsStore
                 SidePanelWidth = NormalizeWidth(ReadDouble(root, nameof(AppSettings.SidePanelWidth), defaults.SidePanelWidth)),
                 Theme = ReadEnum(root, nameof(AppSettings.Theme), defaults.Theme),
                 PrintWatchEnabled = ReadBoolean(root, nameof(AppSettings.PrintWatchEnabled), defaults.PrintWatchEnabled),
-                PrintWatchFolder = ReadString(root, nameof(AppSettings.PrintWatchFolder), defaults.PrintWatchFolder)
+                PrintWatchFolder = ReadString(root, nameof(AppSettings.PrintWatchFolder), defaults.PrintWatchFolder),
+                AiModeProvider = NormalizeAiMode(ReadString(root, nameof(AppSettings.AiModeProvider), defaults.AiModeProvider)),
+                AiModelId = Ai.ByokGeminiProvider.NormalizeModel(ReadString(root, nameof(AppSettings.AiModelId), defaults.AiModelId)),
+                ProServerUrl = ReadString(root, nameof(AppSettings.ProServerUrl), defaults.ProServerUrl),
+                PaddleCheckoutMonthlyUrl = ReadString(root, nameof(AppSettings.PaddleCheckoutMonthlyUrl), defaults.PaddleCheckoutMonthlyUrl),
+                PaddleCheckoutAnnualUrl = ReadString(root, nameof(AppSettings.PaddleCheckoutAnnualUrl), defaults.PaddleCheckoutAnnualUrl)
             };
         }
         catch (JsonException)
@@ -152,6 +164,8 @@ public sealed class AppSettingsStore
         (files ?? []).Where(path => !string.IsNullOrWhiteSpace(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
+
+    private static string NormalizeAiMode(string mode) => mode is "byok" or "pro" ? mode : "none";
 
     private static double NormalizeWidth(double width) => Math.Clamp(double.IsFinite(width) ? width : 160.0, 100.0, 480.0);
 }

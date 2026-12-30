@@ -7,7 +7,8 @@ namespace DdoddoPDF.App;
 /// <summary>형광펜·메모·손글씨·문구 편집의 저장과 복원. PDF 마다 <c>%LOCALAPPDATA%\DdoddoPDF\annotations</c> 아래에 따로 둔다.</summary>
 public partial class MainWindow
 {
-    private readonly PdfAnnotationStore _annotationStore = new();
+    /// <summary>주석 저장소. 시험에서는 임시 폴더로 바꾼다.</summary>
+    internal PdfAnnotationStore AnnotationStore { get; set; } = new();
     private bool _annotationSaveWarned;
 
     private void InitAnnotations()
@@ -23,13 +24,13 @@ public partial class MainWindow
 
     private PageMarks LoadMarks(string path)
     {
-        try { return _annotationStore.LoadMarks(path); }
+        try { return AnnotationStore.LoadMarks(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return PageMarks.Empty; }
     }
 
     private void SaveMarks(DocTab tab)
     {
-        try { _annotationStore.SaveMarks(tab.Path, tab.Marks); }
+        try { AnnotationStore.SaveMarks(tab.Path, tab.Marks); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             // 저장하지 못해도 화면에는 그대로 남는다. 안내는 한 번만 한다.

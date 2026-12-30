@@ -6,11 +6,11 @@
 
 <p align="center">가볍고 빠른 Windows용 PDF 뷰어예요.</p>
 
-<p align="center">광고도, 계정도, 로그인도 없어요. PDF뿐 아니라 마크다운(.md, .markdown) 문서도 같은 창에서 열어 볼 수 있어요.</p>
+<p align="center">광고도, 계정도, 로그인도 없어요. 원하면 AI 요약을 켜서 긴 문서를 정리할 수 있고, PDF뿐 아니라 마크다운(.md, .markdown) 문서도 같은 창에서 열어 볼 수 있어요.</p>
 
 <p align="center">
   <a href="../../releases/latest"><b>설치 파일 내려받기</b></a> ·
-  Windows 10/11 64비트 · 무료 · MIT 라이선스
+  Windows 10/11 64비트 · 보기와 편집은 영구 무료 · MIT 라이선스
 </p>
 
 <p align="center"><a href="#english">English</a></p>
@@ -22,6 +22,38 @@
 ---
 
 ## 특징
+
+### AI 요약 (v1.0.0)
+
+도구 모음의 `AI 요약` 버튼이나 `Ctrl+Shift+A`로 오른쪽 패널을 열어요.
+
+- **핵심 요약.** 세 줄 결론과 핵심 요점을 정리해요.
+- **계약서 점검.** 살펴볼 조항과 빠진 조항을 위험도(높음, 보통, 참고)와 함께 알려 줘요. 참고용이며 법률 자문이 아니에요.
+- **문서 Q&A.** 열린 문서 내용을 근거로 질문에 답해요.
+- **근거 확인.** 결과의 `p.N`을 누르면 그 쪽으로 가서 인용한 문구를 잠깐 표시해요. `형광펜`을 누르면 형광펜으로 남겨요.
+- **범위 고르기.** 전체 쪽, 현재 쪽 주변(앞뒤 10쪽), 직접 입력 중에서 골라요. 300쪽이나 35만 자를 넘으면 범위를 좁혀 달라고 안내해요.
+- 글자가 없는 그림(스캔) PDF는 요약할 수 없고, 이때는 아무것도 보내지 않아요.
+- AI가 만든 결과는 틀릴 수 있어요. 중요한 내용은 원문에서 확인하세요.
+
+### 요금 구성
+
+| 구성 | 값 | 쓸 수 있는 것 |
+|---|---|---|
+| 무료 | 0원 (영구) | 보기, 찾기, 인쇄, Word 열기, 펜·편집, 형광펜 등 AI 요약을 뺀 모든 기능 |
+| Pro 구독 (준비 중) | 연 39,000원(추천) 또는 월 4,900원 | API 키 없이 AI 요약. 월 300회, PC 3대 |
+| 내 키(BYOK) | 앱 값 0원, Google 사용료는 내 계정 기준 | 내 Gemini API 키로 AI 요약 |
+
+- 설정·플랜 창(패널 아래 `설정·플랜` 또는 `도구 ▾` 메뉴)에서 골라요.
+- 내 Gemini API 키는 [Google AI Studio](https://aistudio.google.com/apikey)에서 만들어요. 키는 이 PC에 윈도우 계정으로 암호화해 저장하고(`%LOCALAPPDATA%\DdoddoPDF\secrets.dat`), 언제든 지울 수 있어요. 기본 모델은 `gemini-3.8-flash`이고 바꿀 수 있어요.
+- Pro 구독은 서버와 결제 페이지를 여는 대로 쓸 수 있어요. 결제는 Paddle이 처리하고, 결제 뒤 받은 라이선스 키를 넣어 활성화해요.
+
+### 문서 글자가 나가는 때
+
+`요약 시작`(`점검 시작`, `질문 보내기`)을 누를 때만, 고른 범위의 글자를 보내요. 파일 자체는 보내지 않아요.
+
+- **내 키:** 이 PC에서 Google Gemini로 바로 보내요. 무료 등급 키는 Google 약관에 따라 보낸 내용이 서비스 개선에 쓰일 수 있어요.
+- **Pro:** 또또PDF리더 서버를 거쳐 Google Gemini로 보내요. 서버에는 문서 글자를 저장하지 않아요. 활성화할 때는 PC 이름이 함께 전달돼요.
+- `문구 고치기`로 덮은 원래 글자도 파일 안에 남아 있어서 함께 보내질 수 있어요. 민감한 문서는 보내기 전에 확인하세요.
 
 ### PDF 보기
 
@@ -69,6 +101,7 @@
 2. 왼쪽 패널(`F4`)의 쪽 미리보기와 목차로 PDF 안을 옮겨 다녀요.
 3. `Ctrl+F`로 내용을 찾고, PDF에서는 글자를 고른 뒤 `Ctrl+H`로 형광펜을 칠해요.
 4. 파일을 더 열면 탭으로 늘어나요. `Ctrl+Tab`으로 오가요.
+5. AI 요약을 쓰려면 `Ctrl+Shift+A`로 패널을 열고, `설정·플랜`에서 내 키를 넣은 뒤 `요약 시작`을 눌러요.
 
 ## 지원 형식
 
@@ -89,6 +122,7 @@
 | `Ctrl+C` | 고른 글자 복사 |
 | `Ctrl+H` | 고른 글자에 형광펜 칠하기(PDF) |
 | `Ctrl+E` | 펜·편집 도구 열고 닫기(PDF) |
+| `Ctrl+Shift+A` | AI 요약 패널 열고 닫기(PDF). 패널 안에서 `Esc`는 요청 취소, 요청이 없으면 닫기 |
 | `Ctrl+Z` / `Ctrl+Y` | 실행 취소 / 다시 실행(PDF 편집) |
 | `Ctrl+S` | 편집 포함 PDF 저장 |
 | `Ctrl+휠`, `Ctrl++`, `Ctrl+-` | 확대 / 축소 |
@@ -103,7 +137,8 @@
 
 ## 알아 둘 점
 
-- 마크다운은 보기 전용이고 인쇄는 아직 지원하지 않아요.
+- 마크다운은 보기 전용이고 인쇄는 아직 지원하지 않아요. AI 요약은 PDF에서만 써요.
+- AI 요약 결과는 파일에 저장하지 않아요. 탭을 닫으면 사라지니 필요하면 `결과 복사`를 쓰세요.
 - 마크다운 안의 HTML 태그는 화면에 나타나지 않고, `<br>`와 `<img>`만 읽어요.
 - PDF 파일은 `편집 포함 PDF 저장`을 할 때만 새로 써요. 형광펜, 메모, 손글씨, 문구 편집은 저장하기 전까지 내 컴퓨터(`%LOCALAPPDATA%\DdoddoPDF\annotations`)에 따로 있어요. 그래서 다른 프로그램에서 같은 PDF를 열면 보이지 않고, 파일 위치를 옮기면 다시 불러오지 못해요.
 - 원본을 덮어쓰면 손글씨와 문구 편집만 파일에 들어가고, 형광펜과 메모는 계속 고칠 수 있게 따로 남아요. 다른 이름으로 저장하면 형광펜까지 파일에 넣어요. 메모 글은 파일에 넣지 않아요.
@@ -151,25 +186,29 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test -Package
 
 | 폴더 | 내용 |
 |---|---|
-| `src/DdoddoPDF.Core` | PDFium 연결, 마크다운 해석, 형광펜·설정·최근 파일 저장 등 핵심 기능 |
+| `src/DdoddoPDF.Core` | PDFium 연결, 마크다운 해석, 형광펜·설정·최근 파일 저장, AI 요청 등 핵심 기능 |
 | `src/DdoddoPDF.App` | 화면 (WPF) |
-| `tests/DdoddoPDF.Tests` | 자동 테스트 |
+| `tests/DdoddoPDF.Tests`, `tests/DdoddoPDF.App.Tests` | 자동 테스트 |
+| `server` | Pro 구독용 서버(라이선스, 횟수, 요약 중계) |
 | `installer` | 설치 파일 스크립트 (Inno Setup) |
 | `tools` | PDFium 받기, 아이콘 만들기, 예시 문서 만들기 스크립트 |
 | `third_party/pdfium` | PDFium 버전 정보와 라이선스 |
-| `docs` | 기획서, 기술 설계서, 화면 설계서, 개발 준비 문서, 소개 화면 |
+| `docs` | 기획서, 기술 설계서, 화면 설계서, 개발 준비 문서, AI 요약·요금 구성 설계, 소개 화면 |
 
 ## 라이선스
 
 - 또또PDF리더 코드: MIT ([LICENSE.txt](LICENSE.txt))
 - PDF 그리기: [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD 3-Clause 등)
 - 편집 내용 저장: [PDFsharp](https://github.com/empira/PDFsharp) 6.2.4 (MIT)
+- API 키 암호화: System.Security.Cryptography.ProtectedData (.NET, MIT)
 - 제3자 고지 전문은 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)에 있고, 배포 파일에도 들어 있어요.
 
 ## English
 
-DdoddoPDF is a free, lightweight PDF viewer for Windows 10/11 (64-bit) that also opens Markdown files (`.md`, `.markdown`) in the same window. No ads, no account, no sign-in. The interface is in Korean.
+DdoddoPDF is a lightweight PDF viewer for Windows 10/11 (64-bit) that also opens Markdown files (`.md`, `.markdown`) in the same window. Viewing and editing are free forever, with no ads, no account and no sign-in. The interface is in Korean.
 
+- New in v1.0.0: an AI side panel (`Ctrl+Shift+A`) with key-point summary, contract check and document Q&A, page-number citations that jump to and highlight the quoted text. Use your own Gemini API key (stored encrypted on your PC), or the Pro subscription (39,000 KRW a year or 4,900 KRW a month, not yet open).
+- The text of the selected page range is sent only when you start a request: to Google Gemini with your own key, or through the DdoddoPDF server with Pro. Scanned (image-only) PDFs cannot be summarized. AI output can be wrong and is not legal advice.
 - PDF: continuous scrolling, zoom, fit width or page, rotation, thumbnails and outline, text search and copy, password-protected files, printing, full screen and presentation mode.
 - New in v0.2.0: highlight PDF text in yellow, green or pink and attach short notes. Highlighting does not modify the original PDF; highlights are stored separately on your PC (`%LOCALAPPDATA%\DdoddoPDF\annotations`).
 - New in v0.4.0: pen, highlighter and eraser, cover-and-retype text edits, saving a PDF with those edits, opening Word documents (needs Microsoft Word or LibreOffice), and auto-opening PDFs printed into a watched folder. A file is rewritten only when you save edits. Covering text is not redaction: the original text stays in the file.

@@ -65,6 +65,7 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Lib)] public static partial nint FPDFText_LoadPage(nint page);
     [LibraryImport(Lib)] public static partial void FPDFText_ClosePage(nint textPage);
     [LibraryImport(Lib)] public static partial int FPDFText_CountChars(nint textPage);
+    [LibraryImport(Lib)] public static partial uint FPDFText_GetUnicode(nint textPage, int index);
     [LibraryImport(Lib)] public static partial int FPDFText_GetText(nint textPage, int start, int count, char* result);
     [LibraryImport(Lib)] public static partial int FPDFText_GetLooseCharBox(nint textPage, int index, RectF* rect);
     [LibraryImport(Lib)] public static partial int FPDFText_CountRects(nint textPage, int start, int count);

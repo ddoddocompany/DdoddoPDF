@@ -20,3 +20,5 @@ HANDOFF.md
 
 _claude/
 marketing/
+__pycache__/
+*.pyc

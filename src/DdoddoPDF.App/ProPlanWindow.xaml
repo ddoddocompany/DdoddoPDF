@@ -1,0 +1,103 @@
+<Window x:Class="DdoddoPDF.App.ProPlanWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI 요약 설정·플랜" Width="780" SizeToContent="Height" MaxHeight="860" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource DdoddoWindow}">
+    <DockPanel Margin="20,16">
+        <Button x:Name="CloseButton" DockPanel.Dock="Bottom" Content="닫기" IsCancel="True" HorizontalAlignment="Right"
+                Padding="20,5" Margin="0,12,0,0"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="FreeCard" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="무료" FontWeight="SemiBold" FontSize="16"/>
+                            <TextBlock Text="0원" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
+                            <TextBlock Text="영구 무료" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                                       Text="읽기·찾기·두 쪽 보기·책갈피, 인쇄와 Word 열기, 펜·문구 편집·형광펜, 그림 저장. 지금 쓰는 기능 그대로예요."/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="ProCard" Grid.Column="2" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="8" Padding="11">
+                        <StackPanel>
+                            <TextBlock Text="Pro 구독" FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource Accent}"/>
+                            <TextBlock FontSize="22" FontWeight="Bold" Margin="0,4,0,0" Text="연 39,000원"/>
+                            <TextBlock Text="추천 · 또는 월 4,900원" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                                       Text="API 키 없이 AI 요약·계약서 점검·문서 Q&amp;A. 월 300회, PC 3대까지."/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="ByokCard" Grid.Column="4" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="BYOK (내 키)" FontWeight="SemiBold" FontSize="16"/>
+                            <TextBlock Text="0원" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
+                            <TextBlock Text="Google 사용료는 내 계정 기준" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap"/>
+                            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13" LineHeight="20"
+                                       Text="내 Gemini API 키를 넣으면 같은 AI 기능을 써요. 키는 이 PC 에 암호화해 저장해요."/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <TextBlock x:Name="ActiveText" Margin="0,12,0,6" TextWrapping="Wrap" FontWeight="SemiBold"/>
+
+                <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0">
+                    <TabItem x:Name="ByokTab" Header="내 Gemini API 키">
+                        <StackPanel Margin="4,12,4,4">
+                            <TextBlock x:Name="ByokState" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <DockPanel>
+                                <TextBlock Text="API 키" Width="62" VerticalAlignment="Center"/>
+                                <PasswordBox x:Name="KeyBox" MaxLength="512"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="모델" Width="62" VerticalAlignment="Center"/>
+                                <TextBox x:Name="ModelBox" MaxLength="100" VerticalContentAlignment="Center"/>
+                            </DockPanel>
+                            <WrapPanel Margin="62,10,0,0">
+                                <Button x:Name="SaveKeyButton" Content="저장" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6" Click="SaveKey_Click"/>
+                                <Button x:Name="TestKeyButton" Content="연결 테스트" Margin="0,0,8,6" Click="TestKey_Click"/>
+                                <Button x:Name="DeleteKeyButton" Content="키 삭제" Margin="0,0,8,6" Click="DeleteKey_Click"/>
+                                <Button x:Name="UseByokButton" Content="이 방식 사용" Margin="0,0,8,6" Click="UseByok_Click"/>
+                                <Button Style="{StaticResource TextLink}" Content="API 키 발급 페이지 열기" Margin="4,0,0,6" Click="KeyPage_Click"/>
+                            </WrapPanel>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"
+                                       Text="요약할 때 고른 범위의 글자가 Google 에 전송돼요. 무료 등급 키는 Google 약관에 따라 보낸 내용이 서비스 개선에 쓰일 수 있으니, 민감한 문서는 먼저 확인하세요."/>
+                        </StackPanel>
+                    </TabItem>
+                    <TabItem x:Name="ProTab" Header="Pro 라이선스">
+                        <StackPanel Margin="4,12,4,4">
+                            <TextBlock x:Name="ProState" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <DockPanel>
+                                <TextBlock Text="라이선스" Width="62" VerticalAlignment="Center"/>
+                                <Button x:Name="ActivateButton" DockPanel.Dock="Right" Content="활성화" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Click="Activate_Click"/>
+                                <TextBox x:Name="LicenseBox" MaxLength="100" VerticalContentAlignment="Center" CharacterCasing="Upper"
+                                         ToolTip="DPDF-XXXX-XXXX-XXXX-XXXX"/>
+                            </DockPanel>
+                            <WrapPanel Margin="62,10,0,0">
+                                <Button x:Name="StatusButton" Content="잔여 횟수 조회" Margin="0,0,8,6" Click="Status_Click"/>
+                                <Button x:Name="DeactivateButton" Content="이 PC 해제" Margin="0,0,8,6" Click="Deactivate_Click"/>
+                                <Button x:Name="UseProButton" Content="이 방식 사용" Margin="0,0,8,6" Click="UsePro_Click"/>
+                            </WrapPanel>
+                            <Separator Margin="0,4,0,10"/>
+                            <WrapPanel>
+                                <Button x:Name="BuyAnnualButton" Content="연간 구독 결제 (39,000원)" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6" Click="BuyAnnual_Click"/>
+                                <Button x:Name="BuyMonthlyButton" Content="월간 구독 결제 (4,900원)" Margin="0,0,8,6" Click="BuyMonthly_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="CheckoutNote" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                       Text="결제는 Paddle 이 처리해요. 활성화하면 이 PC 이름이 서버에 전달돼요. 문서 글자는 서버에 저장하지 않아요."/>
+                        </StackPanel>
+                    </TabItem>
+                </TabControl>
+
+                <TextBlock x:Name="MessageText" Margin="4,8,4,0" TextWrapping="Wrap" MinHeight="20"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

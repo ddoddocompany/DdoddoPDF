@@ -97,6 +97,13 @@ public partial class MainWindow
             case "help":
                 await SaveWindowAsync(new HelpWindow { Owner = this }, outputPath);
                 return;
+            case "ai" when _doc != null:
+                SetAiPanel(true);
+                await WaitForRenderAsync();
+                break;
+            case "plan":
+                await SaveWindowAsync(new ProPlanWindow(Ai) { Owner = this }, outputPath);
+                return;
             case "menu":
                 SaveMenu(BuildViewMenu(), outputPath);
                 SaveMenu(BuildToolsMenu(), Path.ChangeExtension(outputPath, ".tools.png"));

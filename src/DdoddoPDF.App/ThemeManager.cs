@@ -87,7 +87,12 @@ internal static class ThemeManager
             DwmSetWindowAttribute(handle, 19, ref on, sizeof(int));
     }
 
-    private static SolidColorBrush Brush(string hex) => new((Color)ColorConverter.ConvertFromString(hex));
+    private static SolidColorBrush Brush(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
 
     private static bool SystemIsDark()
     {
